@@ -1414,7 +1414,6 @@ def owner_update_profile():
     conn.commit()
     return jsonify(ok=True)
 
-
 init_db()
 
 if __name__ == "__main__":
