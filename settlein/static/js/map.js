@@ -17,6 +17,8 @@ async function initOsmPlacesMap() {
 
   const locBtn = document.getElementById("locateBtn");
   if (locBtn) {
+    const defaultLabel = `${window.icon ? window.icon("navigation", { size: 14 }) : ""} My Location`;
+    locBtn.innerHTML = defaultLabel;
     locBtn.onclick = () => {
       if (!navigator.geolocation) return alert("Geolocation not supported by your browser");
       locBtn.textContent = "Locating...";
@@ -32,11 +34,11 @@ async function initOsmPlacesMap() {
             fillOpacity: 1,
           }).addTo(placesMap).bindPopup("<b>You are here</b>").openPopup();
           placesMap.setView(me, 14);
-          locBtn.textContent = "📍 My Location";
+          locBtn.innerHTML = defaultLabel;
         },
         () => {
           alert("Could not get your GPS location. Please allow location access.");
-          locBtn.textContent = "📍 My Location";
+          locBtn.innerHTML = defaultLabel;
         }
       );
     };
@@ -57,7 +59,7 @@ window.renderPlacesMarkers = async function (items) {
       <small>${i.area}, Pune</small><br>
       ${priceTxt}
       <small>${i.info || ""}</small><br>
-      <a target="_blank" rel="noopener" href="${window.osmDirUrl(i.lat, i.lng)}" style="color:#2563eb;font-weight:600">Directions ↗</a>
+      <a target="_blank" rel="noopener" href="${window.osmDirUrl(i.lat, i.lng)}" style="color:#2563eb;font-weight:600">Directions</a>
     </div>`;
     window.makeCategoryMarker(L, i.lat, i.lng, i.cat, popup).addTo(placesLayer);
     bounds.push([i.lat, i.lng]);

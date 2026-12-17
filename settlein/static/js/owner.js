@@ -36,6 +36,15 @@ async function api(url, opts) {
   return res.json();
 }
 
+function renderStars(rating) {
+  const n = Math.max(0, Math.min(5, Math.round(Number(rating) || 0)));
+  let html = "";
+  for (let i = 1; i <= 5; i++) {
+    html += window.icon("star", { size: 12, cls: i <= n ? "star-active" : "star-muted" });
+  }
+  return html;
+}
+
 window.switchView = function (viewName) {
   $$(".section-view").forEach(v => v.classList.toggle("active", v.id === "view-" + viewName));
   $$("#ownerMenu a[data-view]").forEach(a => a.classList.toggle("active", a.dataset.view === viewName));
@@ -47,22 +56,30 @@ window.closeOwnerModal = id => document.getElementById(id)?.classList.add("hidde
 /* ---------- Render Dashboard ---------- */
 function renderPropCard(p, thumbIdx) {
   const thumbCls = ["t1", "t2", "t3"][thumbIdx % 3];
-  const stCls = (p.status || "active") === "active" ? "active" : "pending";
-  const stLabel = (p.status || "active").toUpperCase();
+  const st = (p.status || "active").toLowerCase();
+  const stCls = st === "active" ? "active" : "pending";
+  const stLabel = st.toUpperCase();
+  const thumbStyle = p.image_url ? `style="background-image:url('${esc(p.image_url)}')"` : "";
   return `
     <article class="prop">
-      <div class="thumb ${thumbCls}">
+      <div class="thumb ${p.image_url ? "" : thumbCls}" ${thumbStyle}>
         <span class="tag ${stCls}">${stLabel}</span>
-        <span class="heart" title="View on OpenStreetMap" style="cursor:pointer" onclick='openMapModal(${JSON.stringify({ id: p.id, name: p.name, area: p.area, info: p.info, lat: p.lat, lng: p.lng, cat: p.cat, price: p.price, unit: p.unit }).replace(/'/g, "&#39;")})'>📍</span>
+        <button type="button" class="heart" title="View on OpenStreetMap" aria-label="View on OpenStreetMap" onclick='openMapModal(${JSON.stringify({ id: p.id, name: p.name, area: p.area, info: p.info, lat: p.lat, lng: p.lng, cat: p.cat, price: p.price, unit: p.unit }).replace(/'/g, "&#39;")})'>
+          ${window.icon("map-pin", { size: 13 })}
+        </button>
       </div>
       <h4>${esc(p.name)}</h4>
-      <p class="loc">📍 ${esc(p.area)}, Pune • Rs ${Number(p.price || 0).toLocaleString()}/${esc(p.unit || "mo")}</p>
-      <p class="rate">⭐ ${Number(p.rating || 4.5).toFixed(1)} <small>(${p.rev_count || 0} reviews)</small></p>
-      <p class="meta">👁 ${p.views || 0} &nbsp; ♥ ${p.fav_count || 0} &nbsp; ✉️ ${p.enq_count || 0}</p>
+      <p class="loc">${window.icon("map-pin", { size: 12 })} <span>${esc(p.area)}, Pune • Rs ${Number(p.price || 0).toLocaleString()}/${esc(p.unit || "mo")}</span></p>
+      <p class="rate">${window.icon("star", { size: 12, cls: "star-active" })} ${Number(p.rating || 4.5).toFixed(1)} <small>(${p.rev_count || 0} reviews)</small></p>
+      <p class="meta">
+        <span>${window.icon("eye", { size: 12 })} ${p.views || 0}</span>
+        <span>${window.icon("heart", { size: 12 })} ${p.fav_count || 0}</span>
+        <span>${window.icon("mail", { size: 12 })} ${p.enq_count || 0}</span>
+      </p>
       <div class="prop-actions">
-        <button type="button" class="btn-view" onclick="editProperty(${p.id})">Edit</button>
-        <button type="button" class="btn-dots" title="Toggle Active / Full" onclick="togglePropStatus(${p.id}, '${p.status || "active"}')">⇄</button>
-        <button type="button" class="btn-dots" title="Delete" style="color:#dc2626" onclick="deleteProperty(${p.id})">🗑</button>
+        <button type="button" class="btn-view" onclick="editProperty(${p.id})">${window.icon("pencil", { size: 12 })} Edit</button>
+        <button type="button" class="btn-dots" title="Toggle Active / Full" aria-label="Toggle availability" onclick="togglePropStatus(${p.id}, '${st}')">${window.icon("arrow-left-right", { size: 13 })}</button>
+        <button type="button" class="btn-dots" title="Delete" aria-label="Delete listing" style="color:#dc2626" onclick="deleteProperty(${p.id})">${window.icon("trash-2", { size: 13 })}</button>
       </div>
     </article>`;
 }
@@ -72,17 +89,23 @@ function renderAll(filterText = "") {
   const { owner, stats, properties, enquiries, reviews, notifications } = dashData;
   const q = filterText.trim().toLowerCase();
 
-  // Header & Welcome
   $("#ownerAv").textContent = (owner.name || "O")[0].toUpperCase();
   $("#ownerNameTop").textContent = owner.name;
+  const docStatus = owner.document_status || "not_submitted";
   $("#ownerVerifyBadge").textContent =
-    owner.verification_status === "verified" ? "Verified Provider ✓" : "Verification Pending";
-  $("#ownerWelcome").textContent = `Welcome back, ${owner.name.split(" ")[0]}! 👋`;
+    docStatus === "approved"
+      ? "Verified Provider"
+      : docStatus === "pending_review"
+      ? "Verification Pending"
+      : docStatus === "rejected"
+      ? "Verification Rejected"
+      : "Documents Not Submitted";
+
+  $("#ownerWelcome").textContent = `Welcome back, ${owner.name.split(" ")[0]}!`;
   if (owner.shop_name) {
-    $("#ownerHeroSub").innerHTML = `Managing <b>${esc(owner.shop_name)}</b> (${esc(owner.address || "Pune")}).<br>Update your PG/Mess details and reply to student enquiries.`;
+    $("#ownerHeroSub").innerHTML = `Managing <b>${esc(owner.shop_name)}</b> (${esc(owner.address || "Pune")}).<br>Update your PG/Mess details and reply to verified user enquiries.`;
   }
 
-  // Stats
   $("#stProps").innerHTML = `${stats.total_properties} <em>Live</em>`;
   $("#stViews").innerHTML = `${Number(stats.total_views).toLocaleString()} <em>Total</em>`;
   $("#stFavs").innerHTML = `${stats.total_favorites} <em>Saved</em>`;
@@ -94,13 +117,12 @@ function renderAll(filterText = "") {
   $("#yMax").textContent = Math.max(100, stats.total_views + 50);
   $("#yMid").textContent = Math.max(50, Math.round((stats.total_views + 50) / 2));
 
-  // Properties
   const filteredProps = q
     ? properties.filter(p => (p.name + p.area + p.cat + p.info).toLowerCase().includes(q))
     : properties;
 
   const addTile = `<div class="add-prop" onclick="openPropertyModal()">
-    <div class="plus">＋</div>
+    <div class="plus">${window.icon("plus", { size: 20 })}</div>
     <strong>Add New Property</strong>
     <small>List your next hostel, PG or mess</small>
   </div>`;
@@ -110,7 +132,6 @@ function renderAll(filterText = "") {
   $("#allPropsGrid").innerHTML =
     (filteredProps.map((p, idx) => renderPropCard(p, idx)).join("") || "") + addTile;
 
-  // Enquiries (Dashboard + Full Table)
   const filteredEnqs = q
     ? enquiries.filter(e => (e.bachelor_name + e.property_name + e.message).toLowerCase().includes(q))
     : enquiries;
@@ -120,7 +141,7 @@ function renderAll(filterText = "") {
         .slice(0, 4)
         .map(
           (e, idx) => `<li>
-            <span class="av a${(idx % 5) + 1}">${esc((e.bachelor_name || "S")[0].toUpperCase())}</span>
+            <span class="av a${(idx % 5) + 1}">${esc((e.bachelor_name || "U")[0].toUpperCase())}</span>
             <div>
               <strong>${esc(e.bachelor_name)}</strong>
               <small>${esc(e.property_name)} • ${esc(e.status)}</small>
@@ -129,13 +150,13 @@ function renderAll(filterText = "") {
           </li>`
         )
         .join("")
-    : `<li style="color:#64748b;font-size:12px">No enquiries yet. When bachelors enquire on your PG or Mess, they appear here.</li>`;
+    : `<li style="color:#64748b;font-size:12px">No enquiries from verified users yet.</li>`;
 
   $("#allEnqTable").innerHTML = filteredEnqs.length
     ? filteredEnqs
         .map(
           e => `<tr>
-            <td><b>${esc(e.bachelor_name)}</b><br><small>${esc(e.bachelor_email)} ${e.bachelor_phone ? "• " + esc(e.bachelor_phone) : ""}</small></td>
+            <td><b>${esc(e.bachelor_name)}</b> <span class="badge-ok">Verified</span><br><small>${esc(e.bachelor_email)}${e.bachelor_phone ? " • " + esc(e.bachelor_phone) : ""}</small></td>
             <td><b>${esc(e.property_name)}</b><br><small>${esc(e.property_area)}</small></td>
             <td>${esc(e.message)}${e.owner_reply ? `<br><small style="color:#15803d"><b>Your Reply:</b> ${esc(e.owner_reply)}</small>` : ""}</td>
             <td>${esc(e.move_in_date || "Flexible")}</td>
@@ -146,10 +167,8 @@ function renderAll(filterText = "") {
         .join("")
     : `<tr><td colspan="6" style="text-align:center;color:#64748b">No enquiries received yet.</td></tr>`;
 
-  // Reviews
   $("#dashAvgRating").textContent = `${stats.avg_rating || 4.5}/5`;
-  const roundedStars = Math.round(stats.avg_rating || 4.5);
-  $("#dashStars").textContent = "★".repeat(roundedStars) + "☆".repeat(5 - roundedStars);
+  $("#dashStars").innerHTML = renderStars(stats.avg_rating || 4.5);
   $("#dashRevCount").textContent = `Based on ${stats.total_reviews} review(s)`;
 
   const totalRevs = Math.max(1, stats.total_reviews);
@@ -157,7 +176,7 @@ function renderAll(filterText = "") {
     .map(s => {
       const cnt = stats.star_dist?.[String(s)] || 0;
       const pct = Math.round((cnt / totalRevs) * 100);
-      return `<div><span>${s}★</span><i><b style="width:${pct}%"></b></i><em>${pct}%</em></div>`;
+      return `<div><span>${s}</span><i><b style="width:${pct}%"></b></i><em>${pct}%</em></div>`;
     })
     .join("");
 
@@ -169,7 +188,7 @@ function renderAll(filterText = "") {
             <span class="av a${i + 4}">${esc((r.user_name || "U")[0].toUpperCase())}</span>
             <div>
               <strong>${esc(r.user_name)}</strong>
-              <div class="stars sm">${"★".repeat(r.rating)}${"☆".repeat(5 - r.rating)}</div>
+              <div class="stars sm">${renderStars(r.rating)}</div>
               <p>"${esc(r.comment)}"</p>
               <small>${esc(r.property_name)}</small>
             </div>
@@ -184,7 +203,7 @@ function renderAll(filterText = "") {
           r => `<div class="doc-row">
             <div>
               <strong>${esc(r.user_name)}</strong> on <b>${esc(r.property_name)}</b>
-              <div class="stars sm">${"★".repeat(r.rating)}${"☆".repeat(5 - r.rating)}</div>
+              <div class="stars sm">${renderStars(r.rating)}</div>
               <p style="margin-top:4px">${esc(r.comment)}</p>
             </div>
             <small>${esc(r.created_at || "")}</small>
@@ -193,16 +212,14 @@ function renderAll(filterText = "") {
         .join("")
     : `<p style="color:#64748b">No reviews submitted on your listings yet.</p>`;
 
-  // Notifications
   const noteHtml = n => `<li>
-    <span class="dot ${n.is_read ? "green" : "blue"}">${n.is_read ? "✓" : ""}</span>
+    <span class="dot ${n.is_read ? "green" : "blue"}">${n.is_read ? window.icon("check", { size: 11 }) : ""}</span>
     <p>${esc(n.message)}</p>
     <em>${esc((n.created_at || "").slice(0, 10))}</em>
   </li>`;
   $("#dashNotes").innerHTML = notifications.slice(0, 4).map(noteHtml).join("") || `<li><p>All caught up!</p></li>`;
   $("#allNotesList").innerHTML = notifications.map(noteHtml).join("") || `<li><p>No notifications.</p></li>`;
 
-  // Per-property analytics selector
   const sel = $("#propAnalyticsSelect");
   if (properties.length) {
     sel.innerHTML = properties.map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join("");
@@ -219,23 +236,57 @@ function renderAll(filterText = "") {
     sel.innerHTML = `<option>No properties yet</option>`;
   }
 
-  // Documents
+  // Owner Documents & Verification Status
+  const pill = $("#ownerDocPill");
+  if (docStatus === "approved") {
+    pill.className = "badge-ok";
+    pill.textContent = "Approved";
+  } else if (docStatus === "pending_review") {
+    pill.className = "badge-pending";
+    pill.textContent = "Pending Review";
+  } else if (docStatus === "rejected") {
+    pill.className = "badge-err";
+    pill.textContent = "Rejected";
+  } else {
+    pill.className = "badge-muted";
+    pill.textContent = "Not Submitted";
+  }
+
+  if (docStatus === "rejected" && owner.rejection_reason) {
+    $("#ownerRejectBanner").classList.remove("hidden");
+    $("#ownerRejectReason").textContent = owner.rejection_reason;
+  } else {
+    $("#ownerRejectBanner").classList.add("hidden");
+  }
+
+  const canUploadDoc = docStatus === "not_submitted" || docStatus === "rejected";
+  $("#extraDocForm").classList.toggle("hidden", !canUploadDoc);
+  $("#ownerDocLockedMsg").classList.toggle("hidden", canUploadDoc);
+  if (!canUploadDoc) {
+    $("#ownerDocLockedMsg").textContent =
+      docStatus === "pending_review"
+        ? "Your verification submission is currently pending administrator review."
+        : "Your owner verification has been approved.";
+  }
+
   const docs = owner.documents || [];
   $("#docsList").innerHTML = docs.length
     ? docs
-        .map(
-          d => `<div class="doc-row">
+        .map(d => {
+          const st = d.status || "pending_review";
+          const bCls = st === "approved" || st === "verified" ? "badge-ok" : st === "rejected" ? "badge-err" : "badge-pending";
+          const label = st === "approved" || st === "verified" ? "Approved" : st === "rejected" ? "Rejected" : "Pending Review";
+          return `<div class="doc-row">
             <div>
-              <strong>${esc(d.doc_label)}</strong> <span class="badge-ok">✓ ${esc(d.status)}</span>
+              <strong>${esc(d.doc_label)}</strong> <span class="${bCls}">${label}</span>
               <p style="font-size:12px;color:#475569;margin-top:3px">${esc(d.original_filename)} • ${esc(d.verification_note || "")}</p>
             </div>
-            <a class="btn btn-outline" style="padding:7px 14px;font-size:12px" target="_blank" href="/api/documents/${d.id}/file">View Document ↗</a>
-          </div>`
-        )
+            <a class="btn btn-outline btn-xs" target="_blank" rel="noopener" href="/api/documents/${d.id}/file">${window.icon("external-link", { size: 13 })} View Document</a>
+          </div>`;
+        })
         .join("")
-    : `<p style="color:#64748b">No verification documents found.</p>`;
+    : `<p style="color:#64748b">No verification documents submitted yet.</p>`;
 
-  // Profile
   $("#profName").value = owner.name || "";
   $("#profEmail").value = owner.email || "";
   $("#profPhone").value = owner.phone || "";
@@ -248,7 +299,7 @@ async function refreshDashboard() {
   renderAll($("#ownerSearch").value);
 }
 
-/* ---------- OpenStreetMap Picker inside Add/Edit Property Modal ---------- */
+/* ---------- OpenStreetMap Picker ---------- */
 async function initPickerMap(lat, lng) {
   const L = await window.ensureLeaflet();
   if (pickerMap) {
@@ -288,9 +339,11 @@ window.openPropertyModal = async function (defaultCat = "pg", editProp = null) {
   $("#pmName").value = editProp ? editProp.name : "";
   $("#pmPrice").value = editProp ? editProp.price : (defaultCat === "mess" ? 2800 : 6500);
   $("#pmUnit").value = editProp ? (editProp.unit || "month") : "month";
+  $("#pmStatus").value = editProp ? (editProp.status || "active") : "active";
   $("#pmSharing").value = editProp ? (editProp.sharing_type || "") : "";
   $("#pmPhone").value = editProp ? (editProp.phone || "") : (dashData?.owner?.phone || "");
   $("#pmTimings").value = editProp ? (editProp.timings || "") : "";
+  $("#pmImage").value = "";
   $("#pmAddr").value = editProp ? (editProp.address || "") : "";
   $("#pmAmenities").value = editProp ? (editProp.amenities || "") : "";
   $("#pmInfo").value = editProp ? (editProp.info || "") : "";
@@ -335,7 +388,7 @@ window.openEnquiryReply = function (enqId) {
   $("#erId").value = enq.id;
   $("#erReply").value = enq.owner_reply || "";
   $("#erStudentBox").innerHTML = `
-    <p><b>Student:</b> ${esc(enq.bachelor_name)} (${esc(enq.bachelor_email)})</p>
+    <p><b>Verified User:</b> ${esc(enq.bachelor_name)} (${esc(enq.bachelor_email)})</p>
     ${enq.bachelor_phone ? `<p><b>Phone:</b> ${esc(enq.bachelor_phone)}</p>` : ""}
     <p><b>Property:</b> ${esc(enq.property_name)} • <b>Move-in:</b> ${esc(enq.move_in_date || "Flexible")}</p>
     <p style="margin-top:6px"><b>Message:</b> "${esc(enq.message)}"</p>
@@ -379,29 +432,30 @@ document.addEventListener("DOMContentLoaded", async () => {
   $("#propForm").onsubmit = async e => {
     e.preventDefault();
     const id = $("#pmId").value;
-    const payload = {
-      cat: $("#pmCat").value,
-      area: $("#pmArea").value,
-      name: $("#pmName").value.trim(),
-      price: Number($("#pmPrice").value || 0),
-      unit: $("#pmUnit").value,
-      sharing_type: $("#pmSharing").value.trim(),
-      phone: $("#pmPhone").value.trim(),
-      timings: $("#pmTimings").value.trim(),
-      address: $("#pmAddr").value.trim(),
-      amenities: $("#pmAmenities").value.trim(),
-      info: $("#pmInfo").value.trim(),
-      lat: Number($("#pmLat").value),
-      lng: Number($("#pmLng").value),
-    };
+    const fd = new FormData();
+    fd.append("cat", $("#pmCat").value);
+    fd.append("area", $("#pmArea").value);
+    fd.append("name", $("#pmName").value.trim());
+    fd.append("price", $("#pmPrice").value || "0");
+    fd.append("unit", $("#pmUnit").value);
+    fd.append("status", $("#pmStatus").value);
+    fd.append("sharing_type", $("#pmSharing").value.trim());
+    fd.append("phone", $("#pmPhone").value.trim());
+    fd.append("timings", $("#pmTimings").value.trim());
+    fd.append("address", $("#pmAddr").value.trim());
+    fd.append("amenities", $("#pmAmenities").value.trim());
+    fd.append("info", $("#pmInfo").value.trim());
+    fd.append("lat", $("#pmLat").value);
+    fd.append("lng", $("#pmLng").value);
+    if ($("#pmImage").files[0]) {
+      fd.append("image", $("#pmImage").files[0]);
+    }
+
     const url = id ? `/api/owner/properties/${id}` : "/api/owner/properties";
     const method = id ? "PUT" : "POST";
-    const res = await api(url, {
-      method,
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    });
-    if (res.error) return toast(res.error, true);
+    const res = await fetch(url, { method, body: fd });
+    const data = await res.json();
+    if (!res.ok) return toast(data.error || "Could not save listing", true);
     closeOwnerModal("propModal");
     toast(id ? "Listing updated!" : "New listing published!");
     refreshDashboard();
@@ -417,7 +471,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     });
     if (res.error) return toast(res.error, true);
     closeOwnerModal("enqReplyModal");
-    toast("Reply sent to bachelor!");
+    toast("Reply sent to user!");
     refreshDashboard();
   };
 
@@ -431,14 +485,16 @@ document.addEventListener("DOMContentLoaded", async () => {
     e.preventDefault();
     const f = $("#extraDocFile").files[0];
     if (!f) return;
+    const sel = $("#ownerDocType");
     const fd = new FormData();
-    fd.append("doc_label", $("#extraDocLabel").value.trim());
+    fd.append("doc_type", sel.value);
+    fd.append("doc_label", sel.options[sel.selectedIndex]?.text || sel.value);
     fd.append("file", f);
-    const res = await fetch("/api/owner/documents", { method: "POST", body: fd });
+    const res = await fetch("/api/profile/documents", { method: "POST", body: fd });
     const data = await res.json();
-    if (!res.ok) return toast(data.error || "Document verification failed", true);
+    if (!res.ok) return toast(data.error || "Document upload failed", true);
     $("#extraDocForm").reset();
-    toast("Document verified & uploaded!");
+    toast("Document submitted for admin review!");
     refreshDashboard();
   };
 

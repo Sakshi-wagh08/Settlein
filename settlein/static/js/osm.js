@@ -56,17 +56,19 @@
     if (!item || !item.lat || !item.lng) return;
     let modal = document.getElementById("siMapModal");
     if (!modal) {
+      const closeIcon = window.icon ? window.icon("x", { size: 16 }) : "Close";
+      const extIcon = window.icon ? window.icon("external-link", { size: 14 }) : "";
       document.body.insertAdjacentHTML(
         "beforeend",
         `<div id="siMapModal" class="si-modal hidden">
           <div class="si-modal-box">
             <div class="si-modal-head">
               <div><h3 id="siMapTitle">Location</h3><small id="siMapSub"></small></div>
-              <button type="button" class="si-close" id="siMapClose">✕</button>
+              <button type="button" class="si-close" id="siMapClose" aria-label="Close map">${closeIcon}</button>
             </div>
             <div id="siModalMap" style="height:340px;border-radius:12px;margin:10px 0;background:#e8f1ff"></div>
             <div class="si-modal-foot">
-              <a id="siMapExt" target="_blank" rel="noopener" class="si-btn">Open Full OpenStreetMap Directions ↗</a>
+              <a id="siMapExt" target="_blank" rel="noopener" class="si-btn">${extIcon} Open Full OpenStreetMap Directions</a>
             </div>
           </div>
         </div>`

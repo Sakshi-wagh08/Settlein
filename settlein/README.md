@@ -1,32 +1,32 @@
 # SettleIn Web App
 
-A full-stack Flask + SQLite web application helping bachelors relocating to a new city (Pune) find PGs, flats, mess/tiffin services, Pune Metro & PMPML City Bus routes, essentials, and nearby places on OpenStreetMap—along with a complete Owner Dashboard to list properties/mess and manage enquiries.
+A full-stack Flask + SQLite web application helping bachelors and relocating users in Pune discover PGs, flats, mess/tiffin services, Pune Metro & PMPML City Bus routes, essentials, and nearby places on OpenStreetMap—with role-based portals for **Users**, **Owners**, and **Administrators**.
 
-## How to Run
+## Key Features
+
+- **Three Role-Based Portals (`login.html`)**:
+  - **User (`home.html`, `pg.html`, `mess.html`, `travel.html`, `essentials.html`, `places.html`, `services.html`, `saved.html`, `profile.html`)**: Browse, search, filter, sort, save, view OpenStreetMap pins & transit routes, and manage profile/document verification. Direct owner enquiries are unlocked once email and identity documents are verified and approved by an admin.
+  - **Owner (`owner.html`)**: Manage PG/Mess/Flat/Service listings, images, pricing, availability, OpenStreetMap locations, verification documents, and respond to enquiries from verified users.
+  - **Admin (`admin.html`)**: Review and approve/reject identity verification submissions with reasons, monitor listings, resolve reported listings, and manage user/owner accounts.
+- **Email OTP Verification & Password Reset**: Real SMTP delivery via Python `smtplib` with hashed, time-limited OTPs, attempt limits, and resend rate limiting.
+- **Profile Document Verification**: Moved out of registration onto `profile.html` with magic-byte & Pillow validation, private authenticated viewing, status tracking (`Not Submitted`, `Pending Review`, `Approved`, `Rejected`), and resubmission on rejection.
+
+## Setup & Running
 
 1. Install dependencies:
    ```bash
    pip install -r requirements.txt
    ```
-2. Start the Flask server from the `settlein` folder:
+2. Configure environment variables (copy `.env.example` to `.env` and fill in your SMTP and secret key settings):
+   ```bash
+   cp .env.example .env
+   ```
+3. Provision the first Admin account securely via CLI:
+   ```bash
+   python create_admin.py --email admin@settlein.com --name "Platform Admin"
+   ```
+4. Start the Flask server:
    ```bash
    python app.py
    ```
-3. Open `http://127.0.0.1:5000` in your browser.
-
-## Features
-
-- **Role-Based Registration & Login (`login.html`)**:
-  - **Bachelor Registration** -> verifies College/Aadhaar ID document (real file signature + image validation via Pillow) + 6-digit server-side OTP -> opens `home.html`.
-  - **Owner Registration** -> verifies Property/PG/Flat/Mess documents + 6-digit OTP -> auto-creates initial PG/Mess listing(s) -> opens `owner.html`.
-  - Supports both **Password Login** and **OTP Login**.
-  - Optional SMTP email OTP via environment variables `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS` (otherwise shows a local preview OTP on screen and in server logs).
-- **Bachelor Portal (`home.html`, `pg.html`, `mess.html`, `travel.html`, `essentials.html`, `places.html`, `services.html`, `saved.html`)**:
-  - Area & budget filters, Favorites/Saved, Enquiries (`My Enquiries` tracking), Reviews & Ratings.
-  - **Pune Metro & PMPML Bus Route Finder (`travel.html`)**: Purple & Aqua Line routes with Civil Court interchange + PMPML bus corridors plotted on **OpenStreetMap (Leaflet)**.
-  - **OpenStreetMap Location Explorer (`places.html` & Map Modals)**: Interactive OpenStreetMap pins, geolocation ("My Location"), and OpenStreetMap directions links (no API key needed).
-  - **SettleIn Assistant Chatbot**: Answers PG/Mess/budget queries and Metro/Bus route questions with interactive OpenMap & Enquire links.
-- **Owner Dashboard (`owner.html`)**:
-  - Manage PG, Mess, Flat & Service listings with an interactive OpenStreetMap pin picker.
-  - View & reply to Bachelor enquiries, track views/favorites/reviews, view & upload verified documents, and update owner profile.
-  - Demo owner account: `owner@settlein.com` / `Owner@123`.
+5. Open `http://127.0.0.1:5000` in your browser.

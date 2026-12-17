@@ -1,4 +1,4 @@
-/* SettleIn Bachelor Portal App Logic */
+/* SettleIn User Portal App Logic */
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
 const cat = document.body.dataset.cat;
@@ -15,6 +15,7 @@ const post = (u, b) =>
   api(u, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(b || {}) });
 
 const imgFor = c => (c === "places" || c === "services" ? `images/${c}.svg` : `images/${c}.png`);
+const cardImg = i => (i.image_url ? i.image_url : imgFor(i.cat));
 const priceTxt = i => (i.price ? `Rs ${Number(i.price).toLocaleString()}/${i.unit || "month"}` : "Free / Nearby");
 
 let currentUser = null;
@@ -37,47 +38,70 @@ function showToast(msg, isErr = false) {
   t.textContent = msg;
   t.className = "si-toast show" + (isErr ? " err" : "");
   clearTimeout(showToast.t);
-  showToast.t = setTimeout(() => (t.className = "si-toast"), 3000);
+  showToast.t = setTimeout(() => (t.className = "si-toast"), 3400);
+}
+window.showToast = showToast;
+
+function renderStars(rating) {
+  const n = Math.max(0, Math.min(5, Math.round(Number(rating) || 0)));
+  let html = "";
+  for (let i = 1; i <= 5; i++) {
+    html += window.icon("star", { size: 13, cls: i <= n ? "star-active" : "star-muted" });
+  }
+  return html;
 }
 
-const itemCard = i => `
+const itemCard = i => {
+  const canEnq = Boolean(currentUser?.can_enquire);
+  const enqLabel = canEnq ? "Enquire" : "Enquire (Verify First)";
+  return `
   <div class="item" data-id="${i.id}">
-    <img src="${imgFor(i.cat)}" alt="${esc(i.name)}">
+    <img src="${esc(cardImg(i))}" alt="${esc(i.name)}">
     <div class="ib">
       <div class="ib-head">
         <h3>${esc(i.name)}</h3>
-        ${i.owner_id ? `<span class="v-pill">✓ Verified Owner</span>` : `<span class="v-pill muted">Pune Guide</span>`}
+        ${
+          i.owner_id
+            ? `<span class="v-pill">${window.icon("shield-check", { size: 12 })} ${i.owner_verified ? "Verified Owner" : "Listed Owner"}</span>`
+            : `<span class="v-pill muted">${window.icon("compass", { size: 12 })} Pune Guide</span>`
+        }
+        ${i.status === "full" ? `<span class="status-pill pill-warn">Currently Full</span>` : ""}
       </div>
       <p>${esc(i.info)}</p>
-      <p class="loc-line">📍 ${esc(i.area)}, Pune ${i.address ? "• " + esc(i.address) : ""}</p>
-      ${i.timings ? `<p class="loc-line">🕒 ${esc(i.timings)}</p>` : ""}
+      <p class="loc-line">${window.icon("map-pin", { size: 13 })} <span>${esc(i.area)}, Pune${i.address ? " • " + esc(i.address) : ""}</span></p>
+      ${i.timings ? `<p class="loc-line">${window.icon("clock", { size: 13 })} <span>${esc(i.timings)}</span></p>` : ""}
       <div class="ib-meta">
         <b>${priceTxt(i)}</b>
-        <span class="st">★ ${Number(i.rating || 4.2).toFixed(1)} (${i.review_count || 0})</span>
+        <span class="st">${window.icon("star", { size: 13, cls: "star-active" })} ${Number(i.rating || 4.2).toFixed(1)} (${i.review_count || 0})</span>
       </div>
       <div class="ib-actions">
-        <button type="button" class="act-btn map-btn" onclick="viewOnMap(${i.id})">🗺️ View on OpenMap</button>
-        <button type="button" class="act-btn enq-btn" onclick="openEnquiryModal(${i.id})">✉️ Enquire</button>
-        <button type="button" class="act-btn rev-btn" onclick="openReviewsModal(${i.id})">⭐ Reviews</button>
+        <button type="button" class="act-btn map-btn" onclick="viewOnMap(${i.id})">${window.icon("map", { size: 14 })} View on OpenMap</button>
+        <button type="button" class="act-btn enq-btn ${canEnq ? "" : "locked"}" onclick="openEnquiryModal(${i.id})">${window.icon(canEnq ? "mail" : "lock", { size: 14 })} ${enqLabel}</button>
+        <button type="button" class="act-btn rev-btn" onclick="openReviewsModal(${i.id})">${window.icon("star", { size: 14 })} Details &amp; Reviews</button>
       </div>
     </div>
-    <button class="hrt ${i.is_saved ? "saved" : ""}" title="Save" onclick="toggleSave(${i.id}, this)">${i.is_saved ? "♥" : "♡"}</button>
+    <button type="button" class="hrt ${i.is_saved ? "saved" : ""}" title="Save listing" aria-label="Save listing" onclick="toggleSave(${i.id}, this)">
+      ${window.icon("heart", { size: 20 })}
+    </button>
   </div>`;
+};
 
 const popCard = i => `
   <div class="pc" onclick="openReviewsModal(${i.id})" style="cursor:pointer">
-    <img src="${imgFor(i.cat)}" alt="${esc(i.name)}">
+    <img src="${esc(cardImg(i))}" alt="${esc(i.name)}">
     <div>
       <h4>${esc(i.name)}</h4>
       <p>${esc(i.area)} • ${priceTxt(i)}</p>
-      <span class="st" style="margin:0">★ ${Number(i.rating || 4.2).toFixed(1)}</span>
+      <span class="st" style="margin:0">${window.icon("star", { size: 12, cls: "star-active" })} ${Number(i.rating || 4.2).toFixed(1)}</span>
     </div>
   </div>`;
 
 async function load() {
+  if (cat === "profile") return;
   const q = $("#q") ? $("#q").value.trim() : "";
   const area = $("#areaFilter") ? $("#areaFilter").value : "";
   const maxPrice = $("#budgetFilter") ? $("#budgetFilter").value : "";
+  const sort = $("#sortFilter") ? $("#sortFilter").value : "rating";
 
   let url;
   if (cat === "saved") {
@@ -88,6 +112,7 @@ async function load() {
     if (cat && cat !== "home" && cat !== "all") params.set("cat", cat);
     if (area) params.set("area", area);
     if (maxPrice) params.set("max_price", maxPrice);
+    if (sort) params.set("sort", sort);
     url = `/api/listings?${params.toString()}`;
   }
 
@@ -102,7 +127,9 @@ async function load() {
     const pop = items.filter(x => x.cat === "pg" || x.cat === "mess").slice(0, 6);
     $("#list").innerHTML = (pop.length ? pop : items.slice(0, 6)).map(popCard).join("") || "<p>Nothing found.</p>";
   } else if ($("#list")) {
-    $("#list").innerHTML = items.map(itemCard).join("") || `<div class="empty-box">No listings matched your filters. Try clearing filters or asking SettleIn Assistant!</div>`;
+    $("#list").innerHTML =
+      items.map(itemCard).join("") ||
+      `<div class="empty-box">No listings matched your filters. Try clearing filters or asking SettleIn Assistant.</div>`;
   }
 
   if (cat === "places" && typeof window.renderPlacesMarkers === "function") {
@@ -126,29 +153,48 @@ window.toggleSave = async function (id, btn) {
   }
   if (btn) {
     btn.classList.toggle("saved", res.saved);
-    btn.innerHTML = res.saved ? "♥" : "♡";
   }
-  showToast(res.saved ? "Saved to favorites!" : "Removed from favorites");
+  showToast(res.saved ? "Saved to favorites" : "Removed from favorites");
 };
 
-/* ---------- Enquiry Modal ---------- */
+/* ---------- Modals (Enquiry, Verification Gate, Reviews & Report, My Enquiries) ---------- */
 function ensureModals() {
   if ($("#siEnqModal")) return;
   document.body.insertAdjacentHTML(
     "beforeend",
     `
+    <div id="siGateModal" class="si-modal hidden">
+      <div class="si-modal-box">
+        <div class="si-modal-head">
+          <div>
+            <h3>Verification Required to Enquire</h3>
+            <small>Protect owners &amp; tenants with verified accounts</small>
+          </div>
+          <button type="button" class="si-close" aria-label="Close" onclick="closeModal('siGateModal')">${window.icon("x", { size: 16 })}</button>
+        </div>
+        <div class="gate-box">
+          Complete your email and document verification to directly enquire with PG and mess owners. You can continue browsing listings and exploring routes in the meantime.
+        </div>
+        <div id="gateSteps" class="gate-steps"></div>
+        <div style="display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap">
+          <button type="button" class="si-btn outline" onclick="closeModal('siGateModal')">Continue Browsing</button>
+          <a href="profile.html#verification" class="si-btn">${window.icon("shield-check", { size: 15 })} Go to Profile &amp; Verify</a>
+        </div>
+      </div>
+    </div>
+
     <div id="siEnqModal" class="si-modal hidden">
       <div class="si-modal-box">
         <div class="si-modal-head">
           <div><h3 id="enqPropName">Enquire</h3><small id="enqPropArea"></small></div>
-          <button type="button" class="si-close" onclick="closeModal('siEnqModal')">✕</button>
+          <button type="button" class="si-close" aria-label="Close" onclick="closeModal('siEnqModal')">${window.icon("x", { size: 16 })}</button>
         </div>
         <form id="siEnqForm" class="si-form">
           <input type="hidden" id="enqListingId">
           <label>Your Phone Number<input id="enqPhone" placeholder="e.g. 9876543210" required></label>
           <label>Expected Move-in Date<input id="enqDate" type="date"></label>
           <label>Message to Owner<textarea id="enqMsg" rows="3" placeholder="Ask about room availability, deposit, mess timings, or visit slot..." required></textarea></label>
-          <button type="submit" class="si-btn">Send Enquiry →</button>
+          <button type="submit" class="si-btn">${window.icon("send", { size: 15 })} Send Enquiry</button>
         </form>
       </div>
     </div>
@@ -157,19 +203,41 @@ function ensureModals() {
       <div class="si-modal-box">
         <div class="si-modal-head">
           <div><h3 id="revPropName">Details &amp; Reviews</h3><small id="revPropInfo"></small></div>
-          <button type="button" class="si-close" onclick="closeModal('siRevModal')">✕</button>
+          <button type="button" class="si-close" aria-label="Close" onclick="closeModal('siRevModal')">${window.icon("x", { size: 16 })}</button>
         </div>
         <div id="revMetaBox" class="si-meta-box"></div>
+        <div id="reportBox" class="hidden" style="background:#fef2f2;border:1px solid #fecaca;border-radius:12px;padding:12px;margin-bottom:10px">
+          <form id="siReportForm" class="si-form">
+            <input type="hidden" id="repListingId">
+            <label>Report Reason
+              <select id="repReason" required>
+                <option value="Inaccurate pricing or details">Inaccurate pricing or details</option>
+                <option value="Listing unavailable or fake">Listing unavailable or fake</option>
+                <option value="Suspicious or abusive contact">Suspicious or abusive contact</option>
+                <option value="Other policy violation">Other policy violation</option>
+              </select>
+            </label>
+            <label>Additional Details<textarea id="repDetails" rows="2" placeholder="Provide brief context for our moderation team..."></textarea></label>
+            <div style="display:flex;gap:8px;justify-content:flex-end">
+              <button type="button" class="si-btn outline" onclick="document.getElementById('reportBox').classList.add('hidden')">Cancel</button>
+              <button type="submit" class="si-btn" style="background:#dc2626">Submit Report</button>
+            </div>
+          </form>
+        </div>
         <div id="revList" class="si-rev-list"></div>
         <form id="siRevForm" class="si-form" style="margin-top:10px;border-top:1px solid #e2ecfb;padding-top:10px">
           <input type="hidden" id="revListingId">
-          <div style="display:flex;gap:8px;align-items:center">
-            <label style="flex:1;margin:0">Rating
-              <select id="revStars"><option value="5">★★★★★ (5)</option><option value="4">★★★★☆ (4)</option><option value="3">★★★☆☆ (3)</option><option value="2">★★☆☆☆ (2)</option><option value="1">★☆☆☆☆ (1)</option></select>
-            </label>
-          </div>
+          <label>Rating
+            <select id="revStars">
+              <option value="5">5 - Excellent</option>
+              <option value="4">4 - Good</option>
+              <option value="3">3 - Average</option>
+              <option value="2">2 - Fair</option>
+              <option value="1">1 - Poor</option>
+            </select>
+          </label>
           <label>Write a Review<textarea id="revComment" rows="2" placeholder="Share your experience..." required></textarea></label>
-          <button type="submit" class="si-btn">Post Review</button>
+          <button type="submit" class="si-btn">${window.icon("star", { size: 15 })} Post Review</button>
         </form>
       </div>
     </div>
@@ -178,7 +246,7 @@ function ensureModals() {
       <div class="si-modal-box">
         <div class="si-modal-head">
           <div><h3>My Enquiries &amp; Replies</h3><small>Track responses from PG &amp; Mess owners</small></div>
-          <button type="button" class="si-close" onclick="closeModal('siMyEnqModal')">✕</button>
+          <button type="button" class="si-close" aria-label="Close" onclick="closeModal('siMyEnqModal')">${window.icon("x", { size: 16 })}</button>
         </div>
         <div id="myEnqList" class="si-rev-list" style="max-height:380px"></div>
       </div>
@@ -199,7 +267,14 @@ function ensureModals() {
       }),
     });
     const d = await res.json();
-    if (!res.ok) return showToast(d.error || "Could not send enquiry", true);
+    if (!res.ok) {
+      if (d.code === "VERIFICATION_REQUIRED") {
+        closeModal("siEnqModal");
+        openVerificationGate(d.verification);
+        return;
+      }
+      return showToast(d.error || "Could not send enquiry", true);
+    }
     closeModal("siEnqModal");
     $("#enqMsg").value = "";
     showToast(d.message || "Enquiry sent!");
@@ -224,17 +299,79 @@ function ensureModals() {
     load();
   };
 
-  ["siEnqModal", "siRevModal", "siMyEnqModal"].forEach(id => {
+  $("#siReportForm").onsubmit = async e => {
+    e.preventDefault();
+    const lid = Number($("#repListingId").value);
+    const res = await fetch(`/api/listings/${lid}/report`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        reason: $("#repReason").value,
+        details: $("#repDetails").value.trim(),
+      }),
+    });
+    const d = await res.json();
+    if (!res.ok) return showToast(d.error || "Could not submit report", true);
+    $("#repDetails").value = "";
+    $("#reportBox").classList.add("hidden");
+    showToast(d.message || "Report submitted");
+  };
+
+  ["siGateModal", "siEnqModal", "siRevModal", "siMyEnqModal"].forEach(id => {
     $("#" + id).onclick = e => {
       if (e.target.id === id) closeModal(id);
     };
   });
 }
 
+function openVerificationGate(verif) {
+  ensureModals();
+  const v = verif || {
+    email_verified: Boolean(currentUser?.email_verified),
+    document_status: currentUser?.document_status || "not_submitted",
+    rejection_reason: currentUser?.rejection_reason || "",
+  };
+  const docStatus = v.document_status || "not_submitted";
+  const docSubmitted = docStatus === "pending_review" || docStatus === "approved";
+  const docApproved = docStatus === "approved";
+
+  const statusText = {
+    not_submitted: "Not Submitted",
+    pending_review: "Pending Admin Review",
+    approved: "Approved",
+    rejected: "Rejected",
+  }[docStatus] || "Incomplete";
+
+  const rows = [
+    { label: "1. Email Verification", ok: Boolean(v.email_verified), state: v.email_verified ? "Verified" : "Incomplete" },
+    { label: "2. Identity Document Submission", ok: docSubmitted, state: docSubmitted ? "Submitted" : docStatus === "rejected" ? "Resubmit Required" : "Not Submitted" },
+    { label: "3. Administrator Document Approval", ok: docApproved, state: statusText },
+  ];
+
+  $("#gateSteps").innerHTML =
+    rows
+      .map(
+        r => `<div class="gate-step ${r.ok ? "done" : ""}">
+          <span style="display:inline-flex;align-items:center;gap:8px">${window.icon(r.ok ? "check-circle-2" : "clock", { size: 15 })} ${esc(r.label)}</span>
+          <strong>${esc(r.state)}</strong>
+        </div>`
+      )
+      .join("") +
+    (docStatus === "rejected" && v.rejection_reason
+      ? `<div class="rejection-box" style="margin:6px 0 0">${window.icon("alert-triangle", { size: 16 })}<div><strong>Rejection Reason:</strong><p>${esc(v.rejection_reason)}</p></div></div>`
+      : "");
+
+  $("#siGateModal").classList.remove("hidden");
+}
+
 window.closeModal = id => document.getElementById(id)?.classList.add("hidden");
 
 window.openEnquiryModal = function (id) {
   ensureModals();
+  if (!currentUser || !currentUser.can_enquire) {
+    openVerificationGate();
+    return;
+  }
   const item = loadedItems.find(x => x.id === id);
   if (!item) return;
   $("#enqListingId").value = item.id;
@@ -253,24 +390,31 @@ window.openReviewsModal = async function (id) {
   if (!loadedItems.some(x => x.id === id)) loadedItems.push(data);
 
   $("#revListingId").value = id;
+  $("#repListingId").value = id;
+  $("#reportBox").classList.add("hidden");
   $("#revPropName").textContent = data.name;
-  $("#revPropInfo").textContent = `${data.area}, Pune • ${priceTxt(data)} • ★ ${Number(data.rating || 4.2).toFixed(1)}`;
+  $("#revPropInfo").textContent = `${data.area}, Pune • ${priceTxt(data)} • Rating ${Number(data.rating || 4.2).toFixed(1)}/5`;
+
+  const canEnq = Boolean(currentUser?.can_enquire);
   $("#revMetaBox").innerHTML = `
     <p><b>Details:</b> ${esc(data.info)}</p>
     ${data.address ? `<p><b>Address:</b> ${esc(data.address)}</p>` : ""}
     ${data.contact_phone ? `<p><b>Contact:</b> ${esc(data.contact_phone)}</p>` : ""}
     <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap">
-      <button type="button" class="act-btn map-btn" onclick="openMapModal({id:${data.id},name:'${esc(data.name)}',area:'${esc(data.area)}',info:'${esc(data.info)}',lat:${data.lat},lng:${data.lng},cat:'${data.cat}',price:${data.price || 0},unit:'${esc(data.unit)}'})">🗺️ OpenStreetMap</button>
-      <button type="button" class="act-btn enq-btn" onclick="closeModal('siRevModal');openEnquiryModal(${data.id})">✉️ Send Enquiry</button>
+      <button type="button" class="act-btn map-btn" id="revMapBtn">${window.icon("map", { size: 14 })} OpenStreetMap</button>
+      <button type="button" class="act-btn enq-btn ${canEnq ? "" : "locked"}" onclick="closeModal('siRevModal');openEnquiryModal(${data.id})">${window.icon(canEnq ? "mail" : "lock", { size: 14 })} ${canEnq ? "Send Enquiry" : "Enquire (Verify First)"}</button>
+      <button type="button" class="act-btn" style="color:#b91c1c;border-color:#fecaca;background:#fef2f2" onclick="document.getElementById('reportBox').classList.toggle('hidden')">${window.icon("flag", { size: 14 })} Report</button>
     </div>
   `;
+  $("#revMapBtn").onclick = () => window.openMapModal(data);
+
   const revs = data.reviews || [];
   $("#revList").innerHTML = revs.length
     ? revs
         .map(
           r => `<div class="si-rev-item">
-            <div style="display:flex;justify-content:space-between"><b>${esc(r.user_name)}</b><span class="st">${"★".repeat(r.rating)}${"☆".repeat(5 - r.rating)}</span></div>
-            <p>${esc(r.comment)}</p>
+            <div style="display:flex;justify-content:space-between;align-items:center"><b>${esc(r.user_name)}</b><span class="st">${renderStars(r.rating)}</span></div>
+            <p style="margin-top:4px">${esc(r.comment)}</p>
             <small>${esc(r.created_at || "")}</small>
           </div>`
         )
@@ -295,7 +439,7 @@ window.openMyEnquiries = async function () {
           </div>`
         )
         .join("")
-    : `<p style="color:#64748b;font-size:13px">You haven't sent any enquiries yet. Click "Enquire" on any PG or Mess!</p>`;
+    : `<p style="color:#64748b;font-size:13px">You haven't sent any enquiries yet.</p>`;
   $("#siMyEnqModal").classList.remove("hidden");
 };
 
@@ -315,7 +459,6 @@ async function initTravelPlanner() {
   fromSel.value = "Kothrud";
   toSel.value = "Shivajinagar";
 
-  // Draw network on OpenStreetMap
   const L = await window.ensureLeaflet();
   travelMap = L.map("travelMap").setView([18.525, 73.855], 12);
   L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
@@ -345,7 +488,6 @@ async function initTravelPlanner() {
   };
   drawBaseNetwork();
 
-  // Render Bus Reference Cards
   if ($("#busGuide")) {
     $("#busGuide").innerHTML = net.bus_routes
       .map(
@@ -369,7 +511,7 @@ async function initTravelPlanner() {
           <div class="rc-top">
             <span class="rc-mode">${esc(r.mode)}</span>
             ${r.badge ? `<span class="rc-badge">${esc(r.badge)}</span>` : ""}
-            <span class="rc-meta">⏱ ${r.duration_min} mins • 💳 ${esc(r.fare)}</span>
+            <span class="rc-meta">${window.icon("clock", { size: 13 })} ${r.duration_min} mins • ${esc(r.fare)}</span>
           </div>
           <h4>${esc(r.title)}</h4>
           <ol>${r.steps.map(s => `<li>${esc(s)}</li>`).join("")}</ol>
@@ -418,19 +560,57 @@ $$(".chips span").forEach(c => {
     return;
   }
 
+  const verStatusLabel = currentUser.can_enquire
+    ? "Verified"
+    : currentUser.document_status === "pending_review"
+    ? "Pending Review"
+    : currentUser.document_status === "rejected"
+    ? "Docs Rejected"
+    : "Unverified";
+
   if ($("#hi")) {
-    const badge = currentUser.verification_status === "verified" ? " ✓" : "";
-    $("#hi").innerHTML = `Hi, ${esc(currentUser.name.split(" ")[0])}<small style="display:block;font-size:10px;color:#16a34a">${currentUser.role === "owner" ? "Owner" : "Verified Bachelor"}${badge}</small>`;
+    const roleTxt = currentUser.role === "owner" ? "Owner" : currentUser.role === "admin" ? "Admin" : verStatusLabel;
+    const color = currentUser.can_enquire ? "#15803d" : "#b45309";
+    $("#hi").innerHTML = `Hi, ${esc(currentUser.name.split(" ")[0])}<small style="display:block;font-size:10px;color:${color}">${roleTxt}</small>`;
   }
   if ($("#av")) $("#av").textContent = (currentUser.name || "U")[0].toUpperCase();
 
-  // Inject "My Enquiries" & optional "Owner Dashboard" shortcut in topbar user area
   const userBox = $(".top .user");
-  if (userBox && !$("#myEnqNavBtn")) {
-    const extra = currentUser.role === "owner"
-      ? `<a href="owner.html" class="top-pill">Owner Panel</a>`
-      : `<button type="button" id="myEnqNavBtn" class="top-pill" onclick="openMyEnquiries()">My Enquiries</button>`;
-    userBox.insertAdjacentHTML("afterbegin", extra);
+  if (userBox && !$("#userNavExtras")) {
+    let extra = "";
+    if (currentUser.role === "owner") {
+      extra += `<a href="owner.html" class="top-pill">${window.icon("layout-dashboard", { size: 13 })} Owner Panel</a>`;
+    } else if (currentUser.role === "admin") {
+      extra += `<a href="admin.html" class="top-pill">${window.icon("shield-check", { size: 13 })} Admin Panel</a>`;
+    } else {
+      extra += `<a href="profile.html#verification" class="top-pill ${currentUser.can_enquire ? "ok" : "warn"}">${window.icon(currentUser.can_enquire ? "shield-check" : "shield-alert", { size: 13 })} ${verStatusLabel}</a>`;
+      extra += `<button type="button" id="myEnqNavBtn" class="top-pill" onclick="openMyEnquiries()">${window.icon("mail", { size: 13 })} My Enquiries</button>`;
+    }
+    userBox.insertAdjacentHTML("afterbegin", `<span id="userNavExtras" style="display:contents">${extra}</span>`);
+  }
+
+  // Show gentle verification reminder banner on discovery pages for unverified users
+  if (currentUser.role === "user" && !currentUser.can_enquire && cat !== "profile" && !$(".verify-banner")) {
+    const mainEl = $("main");
+    const topEl = $(".top");
+    if (mainEl && topEl) {
+      const msg =
+        currentUser.document_status === "pending_review"
+          ? "Your identity documents are pending admin review. You can browse all listings and routes while awaiting approval for direct enquiries."
+          : currentUser.document_status === "rejected"
+          ? "Your document verification was rejected. Please resubmit your ID on your Profile page to unlock direct enquiries."
+          : "Complete your identity document verification on your Profile page to directly enquire with PG and mess owners.";
+      topEl.insertAdjacentHTML(
+        "afterend",
+        `<div class="verify-banner">
+          <div class="verify-banner-left">
+            ${window.icon("shield-alert", { size: 18 })}
+            <div><strong>Verification Required for Direct Enquiries</strong><span>${esc(msg)}</span></div>
+          </div>
+          <a href="profile.html#verification" class="si-btn" style="padding:7px 14px;font-size:12px">${window.icon("user-check", { size: 14 })} Go to Profile</a>
+        </div>`
+      );
+    }
   }
 
   if ($("#logout")) {
@@ -441,13 +621,13 @@ $$(".chips span").forEach(c => {
     };
   }
 
-  // Populate area filter if present
   if ($("#areaFilter")) {
     const net = await api("/api/transit/network");
     $("#areaFilter").innerHTML = `<option value="">All Pune Areas</option>` + net.areas.map(a => `<option value="${esc(a)}">${esc(a)}</option>`).join("");
     $("#areaFilter").onchange = load;
   }
   if ($("#budgetFilter")) $("#budgetFilter").onchange = load;
+  if ($("#sortFilter")) $("#sortFilter").onchange = load;
 
   const p = new URLSearchParams(location.search).get("q");
   if (p && $("#q")) $("#q").value = p;

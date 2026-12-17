@@ -1,25 +1,26 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>SettleIn - Mess &amp; Food</title>
-  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@700&family=Poppins:wght@400;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@700&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body data-cat="mess">
 <aside class="side">
   <div class="logo"><img src="images/logo.png" alt="SettleIn"><b>SettleIn</b><small>Find Your Place. Start Your Journey.</small></div>
   <nav>
-    <a href="home.html">Home</a>
-    <a href="pg.html">PG &amp; Flats</a>
-    <a href="mess.html" class="on">Mess &amp; Food</a>
-    <a href="travel.html">Travel &amp; Transport</a>
-    <a href="essentials.html">Essentials</a>
-    <a href="places.html">Nearby Places</a>
-    <a href="services.html">Services</a>
+    <a href="home.html"><i data-lucide="home" data-size="16"></i><span>Home</span></a>
+    <a href="pg.html"><i data-lucide="building-2" data-size="16"></i><span>PG &amp; Flats</span></a>
+    <a href="mess.html" class="on"><i data-lucide="utensils" data-size="16"></i><span>Mess &amp; Food</span></a>
+    <a href="travel.html"><i data-lucide="train-front" data-size="16"></i><span>Travel &amp; Transport</span></a>
+    <a href="essentials.html"><i data-lucide="shopping-bag" data-size="16"></i><span>Essentials</span></a>
+    <a href="places.html"><i data-lucide="map-pin" data-size="16"></i><span>Nearby Places</span></a>
+    <a href="services.html"><i data-lucide="wrench" data-size="16"></i><span>Services</span></a>
     <hr>
-    <a href="saved.html">Saved</a>
+    <a href="saved.html"><i data-lucide="bookmark" data-size="16"></i><span>Saved</span></a>
+    <a href="profile.html"><i data-lucide="user-check" data-size="16"></i><span>Profile &amp; Verification</span></a>
   </nav>
   <img class="sky" src="images/skyline.svg" alt="">
 </aside>
@@ -27,7 +28,7 @@
 <main>
   <div class="top">
     <input id="q" placeholder="Search mess, tiffin, veg/non-veg, areas in Pune...">
-    <div class="user"><div id="av"></div><span id="hi"></span><a href="#" id="logout">Logout</a></div>
+    <div class="user"><div id="av"></div><span id="hi"></span><a href="#" id="logout"><i data-lucide="log-out" data-size="14"></i> Logout</a></div>
   </div>
   <h1>Mess &amp; Food</h1>
   <p class="sub">Hygienic &amp; affordable tiffins and monthly mess near you</p>
@@ -40,17 +41,24 @@
     <span data-q="thali">Thali</span>
   </div>
   <div class="filters-bar">
-    <select id="areaFilter"><option value="">All Pune Areas</option></select>
-    <select id="budgetFilter">
+    <select id="areaFilter" aria-label="Filter by area"><option value="">All Pune Areas</option></select>
+    <select id="budgetFilter" aria-label="Filter by budget">
       <option value="">Any Budget</option>
       <option value="2500">Under Rs 2,500/mo</option>
       <option value="3000">Under Rs 3,000/mo</option>
       <option value="3500">Under Rs 3,500/mo</option>
     </select>
+    <select id="sortFilter" aria-label="Sort listings">
+      <option value="rating">Sort: Top Rated</option>
+      <option value="price_asc">Sort: Price Low to High</option>
+      <option value="price_desc">Sort: Price High to Low</option>
+      <option value="popular">Sort: Most Viewed</option>
+    </select>
   </div>
   <div id="list" class="list"></div>
 </main>
 
+<script src="js/icons.js"></script>
 <script src="js/osm.js"></script>
 <script src="js/app.js"></script>
 <script src="js/chat.js"></script>

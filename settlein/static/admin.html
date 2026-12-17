@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SettleIn - Admin Dashboard</title>
+  <link rel="stylesheet" href="style1.css">
+</head>
+<body>
+<div class="app">
+
+  <!-- ============ SIDEBAR ============ -->
+  <aside class="sidebar">
+    <div class="logo">
+      <div class="logo-row">
+        <i data-lucide="shield-check" data-size="26"></i>
+        <span class="logo-text">SettleIn</span>
+      </div>
+      <small>Administrator Control Panel</small>
+    </div>
+
+    <nav class="menu" id="adminMenu">
+      <a href="#dashboard" data-view="dashboard" class="active"><i data-lucide="layout-dashboard" data-size="16"></i><span>Overview</span></a>
+      <a href="#verifications" data-view="verifications"><i data-lucide="user-check" data-size="16"></i><span>Verifications</span><b class="badge" id="navVerifBadge">0</b></a>
+      <a href="#users" data-view="users"><i data-lucide="users" data-size="16"></i><span>Users &amp; Owners</span></a>
+      <a href="#listings" data-view="listings"><i data-lucide="building-2" data-size="16"></i><span>Listings Monitor</span></a>
+      <a href="#reports" data-view="reports"><i data-lucide="flag" data-size="16"></i><span>Reported Listings</span><b class="badge" id="navReportBadge">0</b></a>
+      <a href="home.html"><i data-lucide="map" data-size="16"></i><span>Platform Explorer</span></a>
+    </nav>
+
+    <a href="#" id="adminLogout" class="logout"><i data-lucide="log-out" data-size="16"></i><span>Logout</span></a>
+  </aside>
+
+  <!-- ============ MAIN ============ -->
+  <main class="main">
+    <header class="topbar">
+      <div class="search">
+        <i data-lucide="search" data-size="16"></i>
+        <input type="text" id="adminSearch" placeholder="Filter users, listings, reports...">
+      </div>
+      <div class="top-right">
+        <div class="user">
+          <div class="avatar" id="adminAv">A</div>
+          <div><strong id="adminNameTop">Admin</strong><small>Platform Administrator</small></div>
+        </div>
+      </div>
+    </header>
+
+    <!-- ======== VIEW: OVERVIEW ======== -->
+    <div id="view-dashboard" class="section-view active">
+      <section class="hero">
+        <div class="hero-text">
+          <h1>SettleIn Admin Console</h1>
+          <p>Review identity documents, monitor PG &amp; mess listings, resolve user reports, and keep platform accounts verified and safe.</p>
+          <div class="hero-btns">
+            <button type="button" class="btn btn-primary" onclick="switchAdminView('verifications')">
+              <i data-lucide="user-check" data-size="16"></i> Review Verifications
+            </button>
+            <button type="button" class="btn btn-outline" onclick="switchAdminView('reports')">
+              <i data-lucide="flag" data-size="16"></i> View Reports
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <section class="stats">
+        <div class="stat blue">
+          <div class="stat-icon"><i data-lucide="users" data-size="22"></i></div>
+          <div><p>Users / Owners</p><h2 id="adStUsers">0</h2></div>
+        </div>
+        <div class="stat purple">
+          <div class="stat-icon"><i data-lucide="clock" data-size="22"></i></div>
+          <div><p>Pending Verifications</p><h2 id="adStPending">0</h2></div>
+        </div>
+        <div class="stat green">
+          <div class="stat-icon"><i data-lucide="building-2" data-size="22"></i></div>
+          <div><p>Active Listings</p><h2 id="adStListings">0</h2></div>
+        </div>
+        <div class="stat pink">
+          <div class="stat-icon"><i data-lucide="flag" data-size="22"></i></div>
+          <div><p>Open Reports</p><h2 id="adStReports">0</h2></div>
+        </div>
+      </section>
+
+      <section class="row two">
+        <div class="card">
+          <div class="card-head">
+            <h3><i data-lucide="user-check" data-size="16"></i> Pending Verification Requests</h3>
+            <a href="#verifications" onclick="switchAdminView('verifications');return false">Manage All <i data-lucide="arrow-right" data-size="14"></i></a>
+          </div>
+          <div id="dashPendingVerifs"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h3><i data-lucide="bell" data-size="16"></i> Recent Admin Alerts</h3>
+          </div>
+          <ul class="notes" id="adminNotesList"></ul>
+        </div>
+      </section>
+    </div>
+
+    <!-- ======== VIEW: VERIFICATIONS ======== -->
+    <div id="view-verifications" class="section-view">
+      <div class="card">
+        <div class="card-head">
+          <h3><i data-lucide="user-check" data-size="18"></i> Document Verification Queue</h3>
+        </div>
+        <div class="filter-row">
+          <select id="verifStatusFilter">
+            <option value="all">All Statuses</option>
+            <option value="pending_review" selected>Pending Review</option>
+            <option value="rejected">Rejected</option>
+            <option value="approved">Approved</option>
+            <option value="not_submitted">Not Submitted</option>
+          </select>
+        </div>
+        <div id="verifList"></div>
+      </div>
+    </div>
+
+    <!-- ======== VIEW: USERS & OWNERS ======== -->
+    <div id="view-users" class="section-view">
+      <div class="card">
+        <div class="card-head"><h3><i data-lucide="users" data-size="18"></i> Registered Users &amp; Owners</h3></div>
+        <div class="filter-row">
+          <select id="userRoleFilter">
+            <option value="all">All Roles</option>
+            <option value="user">User (Bachelor / Tenant)</option>
+            <option value="owner">Owner</option>
+            <option value="admin">Admin</option>
+          </select>
+          <select id="userStatusFilter">
+            <option value="all">All Account Statuses</option>
+            <option value="active">Active</option>
+            <option value="suspended">Suspended</option>
+          </select>
+        </div>
+        <div style="overflow:auto">
+          <table class="o-table">
+            <thead>
+              <tr><th>User</th><th>Role</th><th>Email Status</th><th>Doc Status</th><th>Account</th><th>Action</th></tr>
+            </thead>
+            <tbody id="adminUsersTable"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ======== VIEW: LISTINGS MONITOR ======== -->
+    <div id="view-listings" class="section-view">
+      <div class="card">
+        <div class="card-head"><h3><i data-lucide="building-2" data-size="18"></i> Platform Listings Monitor</h3></div>
+        <div class="filter-row">
+          <select id="listingCatFilter">
+            <option value="all">All Categories</option>
+            <option value="pg">PG &amp; Flats</option>
+            <option value="mess">Mess &amp; Food</option>
+            <option value="travel">Travel</option>
+            <option value="essentials">Essentials</option>
+            <option value="places">Places</option>
+            <option value="services">Services</option>
+          </select>
+          <select id="listingModFilter">
+            <option value="all">All Moderation States</option>
+            <option value="approved">Approved</option>
+            <option value="flagged">Flagged</option>
+            <option value="removed">Removed</option>
+          </select>
+        </div>
+        <div style="overflow:auto">
+          <table class="o-table">
+            <thead>
+              <tr><th>Listing</th><th>Owner</th><th>Price</th><th>Availability</th><th>Moderation</th><th>Reports</th><th>Actions</th></tr>
+            </thead>
+            <tbody id="adminListingsTable"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ======== VIEW: REPORTED LISTINGS ======== -->
+    <div id="view-reports" class="section-view">
+      <div class="card">
+        <div class="card-head"><h3><i data-lucide="flag" data-size="18"></i> Reported Listings &amp; Accounts</h3></div>
+        <div class="filter-row">
+          <select id="reportStatusFilter">
+            <option value="open" selected>Open Reports</option>
+            <option value="resolved">Resolved</option>
+            <option value="dismissed">Dismissed</option>
+            <option value="all">All Reports</option>
+          </select>
+        </div>
+        <div id="adminReportsList"></div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- Reject Verification Reason Modal -->
+<div id="rejectModal" class="o-modal hidden">
+  <div class="o-modal-box" style="max-width:460px">
+    <div class="o-modal-head">
+      <h3>Reject Document Verification</h3>
+      <button type="button" class="o-close" aria-label="Close" onclick="closeAdminModal('rejectModal')"><i data-lucide="x" data-size="16"></i></button>
+    </div>
+    <form id="rejectForm" class="o-form">
+      <input type="hidden" id="rejectUserId">
+      <p id="rejectUserLabel" style="font-size:13px;color:#475569"></p>
+      <label>Rejection Reason (shown to user)
+        <textarea id="rejectReasonInput" rows="3" placeholder="e.g. Uploaded ID photo is blurry or expired. Please upload a clear government or college ID." required minlength="4"></textarea>
+      </label>
+      <div style="display:flex;gap:8px;justify-content:flex-end">
+        <button type="button" class="btn btn-outline" onclick="closeAdminModal('rejectModal')">Cancel</button>
+        <button type="submit" class="btn btn-danger">Confirm Rejection</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script src="js/icons.js"></script>
+<script src="js/admin.js"></script>
+</body>
+</html>

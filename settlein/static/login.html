@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>SettleIn | Login / Register</title>
+<title>SettleIn | Login &amp; Registration</title>
 <link rel="stylesheet" href="login.css">
 </head>
 <body>
@@ -21,9 +21,13 @@
     </div>
 
     <div class="hero-text">
-      <h2>Welcome to <span>SettleIn!</span></h2>
-      <p>Find the perfect PG, Flat, Mess, Metro &amp; Bus routes in your new city.</p>
-      <div class="tagline">Stay Safe • Stay Comfortable</div>
+      <h2>Welcome to <span>SettleIn</span></h2>
+      <p>Discover verified PGs, flats, mess services, and Pune Metro &amp; Bus routes in one place.</p>
+      <div class="hero-points">
+        <div class="hp"><i data-lucide="shield-check" data-size="18"></i><span>Verified email &amp; identity-checked enquiries</span></div>
+        <div class="hp"><i data-lucide="map-pin" data-size="18"></i><span>Interactive OpenStreetMap &amp; transit planner</span></div>
+        <div class="hp"><i data-lucide="building-2" data-size="18"></i><span>Dedicated Owner &amp; Admin management portals</span></div>
+      </div>
     </div>
 
     <div class="hero-image">
@@ -33,219 +37,283 @@
 
   <!-- RIGHT CARD -->
   <main class="card">
-    <h2 class="card-title">Login / Register</h2>
-    <p class="card-sub">Choose how you want to continue</p>
-
-    <!-- ROLE SELECT -->
-    <div class="roles">
-      <button type="button" class="role active" data-role="bachelor">
-        <span class="role-icon">🎓</span>
-        <span><strong>Bachelor</strong><small>Search PGs, Mess, Metro &amp; Bus routes</small></span>
-        <span class="tick">✓</span>
-      </button>
-      <button type="button" class="role" data-role="owner">
-        <span class="role-icon">🏢</span>
-        <span><strong>Owner</strong><small>List your PG / Mess / Flat &amp; manage enquiries</small></span>
-        <span class="tick">✓</span>
-      </button>
+    <div class="card-top">
+      <h2 class="card-title" id="authCardTitle">Sign in to SettleIn</h2>
+      <p class="card-sub" id="authCardSub">Select your account role to continue</p>
     </div>
 
-    <!-- tabs for login vs register -->
-    <div class="mode-switch">
-      <button type="button" class="mode active" data-mode="register">Register</button>
-      <button type="button" class="mode" data-mode="login">Login</button>
+    <!-- MODE TABS (Login / Register) -->
+    <div class="mode-switch" id="mainModeTabs">
+      <button type="button" class="mode active" data-mode="login">Login</button>
+      <button type="button" class="mode" data-mode="register">Register</button>
     </div>
 
-    <!-- ============ BACHELOR ============ -->
-    <section id="bachelorPanel" class="panel">
+    <!-- Inline status alert -->
+    <div id="authAlert" class="alert hidden" role="alert"></div>
 
-      <!-- Bachelor Register -->
-      <form id="bachelorRegister" class="form" novalidate>
+    <!-- ============ LOGIN VIEW ============ -->
+    <section id="loginView" class="panel">
+      <div class="role-label">Account Role</div>
+      <div class="roles three" id="loginRoles">
+        <button type="button" class="role active" data-role="user">
+          <span class="role-icon"><i data-lucide="user" data-size="20"></i></span>
+          <span class="role-text"><strong>User</strong><small>Bachelor / Tenant</small></span>
+          <span class="tick"><i data-lucide="check" data-size="14"></i></span>
+        </button>
+        <button type="button" class="role" data-role="owner">
+          <span class="role-icon"><i data-lucide="building-2" data-size="20"></i></span>
+          <span class="role-text"><strong>Owner</strong><small>PG / Mess Provider</small></span>
+          <span class="tick"><i data-lucide="check" data-size="14"></i></span>
+        </button>
+        <button type="button" class="role" data-role="admin">
+          <span class="role-icon"><i data-lucide="shield-check" data-size="20"></i></span>
+          <span class="role-text"><strong>Admin</strong><small>Platform Control</small></span>
+          <span class="tick"><i data-lucide="check" data-size="14"></i></span>
+        </button>
+      </div>
+
+      <form id="loginForm" class="form" novalidate>
         <div class="panel-head">
-          <span class="ph-icon">🧑‍🎓</span>
-          <div><h3>Bachelor Registration</h3><p>Verify your ID &amp; OTP to start exploring Pune</p></div>
-        </div>
-
-        <div class="field"><span class="ico">👤</span><input type="text" id="bName" placeholder="Full Name" required></div>
-        <div class="row-2">
-          <div class="field"><span class="ico">🎂</span><input type="number" id="bAge" placeholder="Age" min="16" max="60" required></div>
-          <div class="field"><span class="ico">⚧</span>
-            <select id="bGender" required>
-              <option value="" disabled selected>Gender</option>
-              <option>Male</option><option>Female</option><option>Other</option>
-            </select>
+          <span class="ph-icon"><i data-lucide="key-round" data-size="20"></i></span>
+          <div>
+            <h3 id="loginHeading">User Login</h3>
+            <p id="loginDesc">Access PGs, mess listings, maps, routes, and your profile</p>
           </div>
         </div>
-        <div class="row-2">
-          <div class="field"><span class="ico">📱</span><input type="tel" id="bPhone" placeholder="Mobile Number (10 digits)" maxlength="15"></div>
-          <div class="field"><span class="ico">✉️</span><input type="email" id="bEmail" placeholder="Email ID" required></div>
-        </div>
-        <div class="field"><span class="ico">🔒</span><input type="password" id="bPass" placeholder="Password (min 8 characters)" minlength="8" required>
-          <button type="button" class="eye" data-target="bPass" aria-label="Show password">👁️</button></div>
-        <div class="strength" id="bStrength"><i></i><i></i><i></i><i></i><span id="bStrengthText"></span></div>
 
-        <h4 class="sec"><span>🛡️</span> Verify Your Identity</h4>
-        <div class="id-choice">
-          <button type="button" class="idbtn active" data-id="College ID">🪪 College ID</button>
-          <button type="button" class="idbtn" data-id="Aadhaar ID">🆔 Aadhaar ID</button>
-        </div>
-
-        <label class="upload" id="bUpload">
-          <input type="file" id="bFile" accept=".jpg,.jpeg,.png,.pdf" hidden>
-          <div class="up-icon">📄</div>
-          <div class="up-title" id="bUploadTitle">Upload Document (Drag &amp; Drop or Click)</div>
-          <div class="up-sub">(Real JPG, PNG, PDF verified on server – max 5 MB)</div>
+        <label class="field-wrap">
+          <span>Email Address</span>
+          <div class="field">
+            <span class="ico"><i data-lucide="mail" data-size="17"></i></span>
+            <input type="email" id="loginEmail" placeholder="you@example.com" autocomplete="email" required>
+          </div>
         </label>
 
-        <h4 class="sec"><span>🔐</span> Verify with OTP</h4>
-        <div class="otp-row">
-          <input type="text" id="bOtp" inputmode="numeric" maxlength="6" placeholder="Enter 6-digit OTP">
-          <button type="button" class="btn small" id="bSendOtp">Send OTP</button>
-        </div>
-        <p class="hint" id="bOtpHint"></p>
-
-        <button type="submit" class="btn primary" id="bRegBtn">Verify &amp; Continue to Home →</button>
-      </form>
-
-      <!-- Bachelor Login -->
-      <form id="bachelorLogin" class="form hidden" novalidate>
-        <div class="panel-head">
-          <span class="ph-icon">🔑</span>
-          <div><h3>Bachelor Login</h3><p>Welcome back! Login with password or OTP</p></div>
-        </div>
-        <div class="field"><span class="ico">✉️</span><input type="email" id="blEmail" placeholder="Email ID" required></div>
-
-        <div id="blPassWrap" class="field"><span class="ico">🔒</span><input type="password" id="blPass" placeholder="Password" required>
-          <button type="button" class="eye" data-target="blPass" aria-label="Show password">👁️</button></div>
-
-        <div id="blOtpWrap" class="hidden">
-          <div class="otp-row">
-            <input type="text" id="blOtp" inputmode="numeric" maxlength="6" placeholder="Enter 6-digit Login OTP">
-            <button type="button" class="btn small" id="blSendOtp">Send OTP</button>
+        <label class="field-wrap">
+          <span>Password</span>
+          <div class="field">
+            <span class="ico"><i data-lucide="lock" data-size="17"></i></span>
+            <input type="password" id="loginPassword" placeholder="Enter your password" autocomplete="current-password" required>
+            <button type="button" class="eye" data-target="loginPassword" aria-label="Toggle password visibility">
+              <i data-lucide="eye" data-size="17"></i>
+            </button>
           </div>
-          <p class="hint" id="blOtpHint"></p>
+        </label>
+
+        <div class="login-links">
+          <button type="button" class="link-btn" id="openForgotBtn">Forgot password?</button>
+          <span class="demo-note" id="demoOwnerHint">Demo Owner: owner@settlein.com / Owner@123</span>
         </div>
 
-        <div class="login-toggle">
-          <button type="button" class="link-btn" id="blToggleOtp">Use OTP Login instead</button>
+        <button type="submit" class="btn primary" id="loginSubmitBtn">
+          <span>Login</span>
+          <i data-lucide="arrow-right" data-size="18"></i>
+        </button>
+
+        <div class="switch-footer">
+          Don't have an account? <button type="button" class="link-btn" id="goToRegisterBtn">Create an account</button>
         </div>
-        <button type="submit" class="btn primary">Login to Bachelor Home →</button>
       </form>
     </section>
 
-    <!-- ============ OWNER ============ -->
-    <section id="ownerPanel" class="panel hidden">
+    <!-- ============ REGISTER VIEW ============ -->
+    <section id="registerView" class="panel hidden">
+      <div class="role-label">Account Type (User or Owner)</div>
+      <div class="roles two" id="registerRoles">
+        <button type="button" class="role active" data-role="user">
+          <span class="role-icon"><i data-lucide="user" data-size="20"></i></span>
+          <span class="role-text"><strong>User</strong><small>Search PGs, Mess &amp; Routes</small></span>
+          <span class="tick"><i data-lucide="check" data-size="14"></i></span>
+        </button>
+        <button type="button" class="role" data-role="owner">
+          <span class="role-icon"><i data-lucide="building-2" data-size="20"></i></span>
+          <span class="role-text"><strong>Owner</strong><small>List PGs, Flats &amp; Mess</small></span>
+          <span class="tick"><i data-lucide="check" data-size="14"></i></span>
+        </button>
+      </div>
 
-      <!-- Owner Register -->
-      <form id="ownerRegister" class="form" novalidate>
+      <form id="registerForm" class="form" novalidate>
         <div class="panel-head">
-          <span class="ph-icon">🏢</span>
-          <div><h3>Owner Registration</h3><p>Register &amp; verify your PG, Mess, Flat or Hotel</p></div>
-        </div>
-
-        <div class="row-2">
-          <div class="field"><span class="ico">👤</span><input type="text" id="oName" placeholder="Owner Full Name" required></div>
-          <div class="field"><span class="ico">📱</span><input type="tel" id="oPhone" placeholder="Contact Number" required></div>
-        </div>
-        <div class="field"><span class="ico">✉️</span><input type="email" id="oEmail" placeholder="Email ID" required></div>
-        <div class="field"><span class="ico">🔒</span><input type="password" id="oPass" placeholder="Password (min 8 characters)" minlength="8" required>
-          <button type="button" class="eye" data-target="oPass" aria-label="Show password">👁️</button></div>
-        <div class="strength" id="oStrength"><i></i><i></i><i></i><i></i><span id="oStrengthText"></span></div>
-
-        <h4 class="sec"><span>🏠</span> Property / Mess Details</h4>
-        <div class="row-2">
-          <div class="field"><span class="ico">🏷️</span>
-            <select id="oType" required>
-              <option value="" disabled selected>Property Type</option>
-              <option>PG</option><option>Mess</option><option>Flat</option><option>Hotel</option>
-            </select>
-          </div>
-          <div class="field"><span class="ico">📍</span>
-            <select id="oArea" required>
-              <option value="" disabled selected>Pune Area</option>
-              <option>Kothrud</option><option>Katraj</option><option>Shivajinagar</option>
-              <option>Viman Nagar</option><option>Baner</option><option>Wakad</option>
-              <option>Hinjewadi</option><option>Kharadi</option><option>Deccan</option>
-              <option>Karve Nagar</option><option>Camp</option><option>Swargate</option>
-              <option>Yerwada</option><option>Hadapsar</option><option>Aundh</option>
-            </select>
+          <span class="ph-icon"><i data-lucide="user-check" data-size="20"></i></span>
+          <div>
+            <h3 id="regHeading">Create User Account</h3>
+            <p>Verify your email via OTP now; upload identity documents later on your Profile page.</p>
           </div>
         </div>
-        <div class="field"><span class="ico">🏨</span><input type="text" id="oProp" placeholder="Property / PG / Mess Name" required></div>
+
+        <label class="field-wrap">
+          <span>Full Name</span>
+          <div class="field">
+            <span class="ico"><i data-lucide="user" data-size="17"></i></span>
+            <input type="text" id="regName" placeholder="Enter your full name" autocomplete="name" required>
+          </div>
+        </label>
+
+        <label class="field-wrap">
+          <span>Email Address</span>
+          <div class="field">
+            <span class="ico"><i data-lucide="mail" data-size="17"></i></span>
+            <input type="email" id="regEmail" placeholder="you@example.com" autocomplete="email" required>
+          </div>
+        </label>
+
         <div class="row-2">
-          <div class="field"><span class="ico">₹</span><input type="number" id="oPrice" placeholder="Monthly Rent / Mess Fee (Rs)" min="0"></div>
-          <div class="field"><span class="ico">🛏️</span><input type="text" id="oSharing" placeholder="e.g. Boys/Girls 2-sharing, Veg/Non-veg"></div>
-        </div>
-        <div class="field"><span class="ico">🗺️</span><input type="text" id="oAddr" placeholder="Full Street Address &amp; Landmark" required></div>
-        <div class="field"><span class="ico">✨</span><input type="text" id="oAmenities" placeholder="Amenities (e.g. WiFi, AC, Laundry, CCTV, Drinking Water)"></div>
-
-        <h4 class="sec"><span>🛠️</span> Services Provided</h4>
-        <div class="checks" id="oServices">
-          <label><input type="checkbox" value="PG"> PG</label>
-          <label><input type="checkbox" value="Mess"> Mess</label>
-          <label><input type="checkbox" value="Flat"> Flat</label>
-          <label><input type="checkbox" value="Hotel"> Hotel</label>
-        </div>
-
-        <h4 class="sec"><span>📑</span> Upload Required Documents (Verified Automatically)</h4>
-        <div class="docs">
-          <label class="doc" data-doc="idproof">
-            <input type="file" accept=".jpg,.jpeg,.png,.pdf" hidden>
-            <span class="d-ico">🪪</span><span class="d-name">Property Identity Proof</span><span class="d-file"></span>
+          <label class="field-wrap">
+            <span>Password</span>
+            <div class="field">
+              <span class="ico"><i data-lucide="lock" data-size="17"></i></span>
+              <input type="password" id="regPassword" placeholder="Min 8 characters" minlength="8" autocomplete="new-password" required>
+              <button type="button" class="eye" data-target="regPassword" aria-label="Toggle password visibility">
+                <i data-lucide="eye" data-size="17"></i>
+              </button>
+            </div>
           </label>
-          <label class="doc" data-doc="pgreg">
-            <input type="file" accept=".jpg,.jpeg,.png,.pdf" hidden>
-            <span class="d-ico">📋</span><span class="d-name">PG Registration Docs</span><span class="d-file"></span>
-          </label>
-          <label class="doc" data-doc="flat">
-            <input type="file" accept=".jpg,.jpeg,.png,.pdf" hidden>
-            <span class="d-ico">🏠</span><span class="d-name">Flat Ownership Proof</span><span class="d-file"></span>
+
+          <label class="field-wrap">
+            <span>Confirm Password</span>
+            <div class="field">
+              <span class="ico"><i data-lucide="lock" data-size="17"></i></span>
+              <input type="password" id="regConfirmPassword" placeholder="Re-enter password" minlength="8" autocomplete="new-password" required>
+              <button type="button" class="eye" data-target="regConfirmPassword" aria-label="Toggle password visibility">
+                <i data-lucide="eye" data-size="17"></i>
+              </button>
+            </div>
           </label>
         </div>
 
-        <h4 class="sec" id="messHead"><span>🍱</span> If Mess Owner</h4>
-        <div id="messBox">
-          <input type="text" id="messDetail" class="plain" placeholder="Mess details (timings, veg/non-veg thali, tiffin price)">
-          <label class="doc wide" data-doc="mess">
-            <input type="file" accept=".jpg,.jpeg,.png,.pdf" hidden>
-            <span class="d-ico">📜</span><span class="d-name">Mess Details &amp; Proof (FSSAI / licence)</span><span class="d-file"></span>
-          </label>
+        <div class="strength" id="regStrength"><i></i><i></i><i></i><i></i><span id="regStrengthText"></span></div>
+
+        <div class="info-note">
+          <i data-lucide="info" data-size="16"></i>
+          <span>A 6-digit verification code will be sent to your email address. Admin accounts are provisioned securely by administrators only.</span>
         </div>
 
-        <h4 class="sec"><span>🔐</span> Verify with OTP</h4>
-        <div class="otp-row">
-          <input type="text" id="oOtp" inputmode="numeric" maxlength="6" placeholder="Enter 6-digit OTP">
-          <button type="button" class="btn small" id="oSendOtp">Send OTP</button>
-        </div>
-        <p class="hint" id="oOtpHint"></p>
+        <button type="submit" class="btn primary" id="regSubmitBtn">
+          <span>Register &amp; Send Verification Code</span>
+          <i data-lucide="arrow-right" data-size="18"></i>
+        </button>
 
-        <button type="submit" class="btn primary" id="oRegBtn">Submit, Verify &amp; Open Owner Dashboard →</button>
+        <div class="switch-footer">
+          Already have an account? <button type="button" class="link-btn" id="goToLoginBtn">Sign in here</button>
+        </div>
+      </form>
+    </section>
+
+    <!-- ============ EMAIL VERIFICATION VIEW ============ -->
+    <section id="verifyEmailView" class="panel hidden">
+      <form id="verifyEmailForm" class="form" novalidate>
+        <div class="panel-head">
+          <span class="ph-icon"><i data-lucide="mail" data-size="20"></i></span>
+          <div>
+            <h3>Verify Your Email Address</h3>
+            <p>Enter the 6-digit verification code sent to <strong id="verifyEmailDisplay"></strong></p>
+          </div>
+        </div>
+
+        <label class="field-wrap">
+          <span>6-Digit Verification OTP</span>
+          <div class="otp-row">
+            <input type="text" id="verifyOtpInput" inputmode="numeric" maxlength="6" placeholder="000000" autocomplete="one-time-code" required>
+            <button type="button" class="btn small" id="resendVerifyOtpBtn">Resend Code</button>
+          </div>
+        </label>
+
+        <p class="hint" id="verifyOtpHint">Check your inbox (and spam folder) for the verification code.</p>
+
+        <button type="submit" class="btn primary" id="verifyEmailBtn">
+          <span>Verify Email &amp; Continue to Login</span>
+          <i data-lucide="check-circle-2" data-size="18"></i>
+        </button>
+
+        <div class="switch-footer">
+          <button type="button" class="link-btn" id="backFromVerifyBtn">
+            <i data-lucide="arrow-left" data-size="14"></i> Back to Login
+          </button>
+        </div>
+      </form>
+    </section>
+
+    <!-- ============ FORGOT PASSWORD VIEW ============ -->
+    <section id="forgotView" class="panel hidden">
+      <form id="forgotRequestForm" class="form" novalidate>
+        <div class="panel-head">
+          <span class="ph-icon"><i data-lucide="key-round" data-size="20"></i></span>
+          <div>
+            <h3>Reset Your Password</h3>
+            <p>Enter your registered email address to receive a password reset OTP.</p>
+          </div>
+        </div>
+
+        <label class="field-wrap">
+          <span>Registered Email Address</span>
+          <div class="field">
+            <span class="ico"><i data-lucide="mail" data-size="17"></i></span>
+            <input type="email" id="forgotEmail" placeholder="you@example.com" required>
+          </div>
+        </label>
+
+        <button type="submit" class="btn primary" id="forgotSendBtn">
+          <span>Send Reset Code</span>
+          <i data-lucide="send" data-size="17"></i>
+        </button>
+
+        <div class="switch-footer">
+          <button type="button" class="link-btn" id="backFromForgotBtn">
+            <i data-lucide="arrow-left" data-size="14"></i> Back to Login
+          </button>
+        </div>
       </form>
 
-      <!-- Owner Login -->
-      <form id="ownerLogin" class="form hidden" novalidate>
+      <form id="resetPasswordForm" class="form hidden" novalidate>
         <div class="panel-head">
-          <span class="ph-icon">🏢</span>
-          <div><h3>Owner Login</h3><p>Login to manage your PG, Mess &amp; Enquiries</p></div>
-        </div>
-        <div class="field"><span class="ico">✉️</span><input type="email" id="olEmail" placeholder="Owner Email ID" required></div>
-
-        <div id="olPassWrap" class="field"><span class="ico">🔒</span><input type="password" id="olPass" placeholder="Password" required>
-          <button type="button" class="eye" data-target="olPass" aria-label="Show password">👁️</button></div>
-
-        <div id="olOtpWrap" class="hidden">
-          <div class="otp-row">
-            <input type="text" id="olOtp" inputmode="numeric" maxlength="6" placeholder="Enter 6-digit Login OTP">
-            <button type="button" class="btn small" id="olSendOtp">Send OTP</button>
+          <span class="ph-icon"><i data-lucide="lock" data-size="20"></i></span>
+          <div>
+            <h3>Set a New Password</h3>
+            <p>Enter the 6-digit OTP sent to <strong id="resetEmailDisplay"></strong></p>
           </div>
-          <p class="hint" id="olOtpHint"></p>
         </div>
 
-        <div class="login-toggle">
-          <button type="button" class="link-btn" id="olToggleOtp">Use OTP Login instead</button>
-          <span class="demo-note">Demo Owner: owner@settlein.com / Owner@123</span>
+        <label class="field-wrap">
+          <span>6-Digit Reset Code</span>
+          <div class="otp-row">
+            <input type="text" id="resetOtpInput" inputmode="numeric" maxlength="6" placeholder="000000" required>
+            <button type="button" class="btn small" id="resendResetOtpBtn">Resend Code</button>
+          </div>
+        </label>
+
+        <div class="row-2">
+          <label class="field-wrap">
+            <span>New Password</span>
+            <div class="field">
+              <span class="ico"><i data-lucide="lock" data-size="17"></i></span>
+              <input type="password" id="resetNewPassword" placeholder="Min 8 characters" minlength="8" required>
+              <button type="button" class="eye" data-target="resetNewPassword" aria-label="Toggle password visibility">
+                <i data-lucide="eye" data-size="17"></i>
+              </button>
+            </div>
+          </label>
+          <label class="field-wrap">
+            <span>Confirm Password</span>
+            <div class="field">
+              <span class="ico"><i data-lucide="lock" data-size="17"></i></span>
+              <input type="password" id="resetConfirmPassword" placeholder="Re-enter password" minlength="8" required>
+              <button type="button" class="eye" data-target="resetConfirmPassword" aria-label="Toggle password visibility">
+                <i data-lucide="eye" data-size="17"></i>
+              </button>
+            </div>
+          </label>
         </div>
-        <button type="submit" class="btn primary">Login to Owner Dashboard →</button>
+
+        <button type="submit" class="btn primary" id="resetSubmitBtn">
+          <span>Reset Password</span>
+          <i data-lucide="check-circle-2" data-size="18"></i>
+        </button>
+
+        <div class="switch-footer">
+          <button type="button" class="link-btn" id="backFromResetBtn">
+            <i data-lucide="arrow-left" data-size="14"></i> Back to Login
+          </button>
+        </div>
       </form>
     </section>
 
@@ -256,9 +324,9 @@
 <footer class="footer">
   <div class="f-brand"><strong>SettleIn</strong> <small>Find Your Place. Start Your Journey.</small></div>
   <nav><a href="#about" onclick="return false">About Us</a><a href="#help" onclick="return false">Help &amp; Support</a><a href="#terms" onclick="return false">Terms &amp; Conditions</a><a href="#privacy" onclick="return false">Privacy Policy</a></nav>
-  <div class="social"><span>📷</span><span>▶</span><span>✈️</span></div>
 </footer>
 
+<script src="js/icons.js"></script>
 <script src="login.js"></script>
 </body>
 </html>

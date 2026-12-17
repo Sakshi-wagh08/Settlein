@@ -1,373 +1,36 @@
-import hashlib
-import json
 import os
 import re
-import secrets
-import smtplib
-import sqlite3
-import time
-import uuid
-from datetime import datetime, timezone
-from email.message import EmailMessage
-from io import BytesIO
 
-from flask import Flask, g, jsonify, request, send_from_directory, session
-from PIL import Image
+from dotenv import load_dotenv
+from flask import Flask, jsonify, request, send_from_directory, session
 from werkzeug.security import check_password_hash, generate_password_hash
-from werkzeug.utils import secure_filename
 
-from data import AREA_COORDS, BUS_ROUTES, LISTINGS, METRO_LINES, find_best_routes
+from auth_utils import (
+    email_valid,
+    get_upload_dir,
+    is_fully_verified,
+    issue_and_send_otp,
+    otp_config,
+    password_valid,
+    require_auth,
+    user_payload,
+    verification_summary,
+    verify_and_store_document,
+    verify_and_store_listing_image,
+    verify_otp_record,
+)
+from data import AREA_COORDS, BUS_ROUTES, METRO_LINES, find_best_routes
+from db import BASE_DIR, close_db, db, init_db, now_iso
 
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-DB_PATH = os.path.join(BASE_DIR, "settlein.db")
-UPLOAD_DIR = os.path.join(BASE_DIR, "uploads")
-os.makedirs(UPLOAD_DIR, exist_ok=True)
+load_dotenv(os.path.join(BASE_DIR, ".env"))
 
 app = Flask(__name__, static_folder="static", static_url_path="")
 app.secret_key = os.environ.get("SETTLEIN_SECRET", "settlein-dev-secret-2026-key")
-app.config["MAX_CONTENT_LENGTH"] = 16 * 1024 * 1024  # 16 MB total request cap
+app.config["MAX_CONTENT_LENGTH"] = 16 * 1024 * 1024  # 16 MB request cap
+app.config["SESSION_COOKIE_HTTPONLY"] = True
+app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 
-ALLOWED_EXTS = {".jpg", ".jpeg", ".png", ".pdf"}
-MAX_FILE_BYTES = 5 * 1024 * 1024
-MIN_FILE_BYTES = 200
-
-
-def now_iso():
-    return datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
-
-
-def db():
-    if "db" not in g:
-        g.db = sqlite3.connect(DB_PATH)
-        g.db.row_factory = sqlite3.Row
-    return g.db
-
-
-@app.teardown_appcontext
-def close_db(exc):
-    conn = g.pop("db", None)
-    if conn:
-        conn.close()
-
-
-def _ensure_column(conn, table, column, definition):
-    cols = {r[1] for r in conn.execute(f"PRAGMA table_info({table})").fetchall()}
-    if column not in cols:
-        conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {definition}")
-
-
-def init_db():
-    conn = sqlite3.connect(DB_PATH)
-    conn.row_factory = sqlite3.Row
-    conn.executescript(
-        """
-        CREATE TABLE IF NOT EXISTS users(
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            name TEXT NOT NULL,
-            email TEXT UNIQUE NOT NULL,
-            password TEXT NOT NULL,
-            role TEXT DEFAULT 'bachelor',
-            phone TEXT DEFAULT '',
-            age INTEGER,
-            gender TEXT DEFAULT '',
-            id_type TEXT DEFAULT '',
-            verification_status TEXT DEFAULT 'pending',
-            otp_verified INTEGER DEFAULT 0,
-            shop_name TEXT DEFAULT '',
-            address TEXT DEFAULT '',
-            created_at TEXT
-        );
-
-        CREATE TABLE IF NOT EXISTS otp_codes(
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            email TEXT NOT NULL,
-            purpose TEXT NOT NULL DEFAULT 'register',
-            code_hash TEXT NOT NULL,
-            expires_at INTEGER NOT NULL,
-            attempts INTEGER DEFAULT 0,
-            verified INTEGER DEFAULT 0,
-            created_at TEXT
-        );
-
-        CREATE TABLE IF NOT EXISTS documents(
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            user_id INTEGER NOT NULL,
-            doc_type TEXT NOT NULL,
-            doc_label TEXT NOT NULL,
-            original_filename TEXT NOT NULL,
-            stored_path TEXT NOT NULL,
-            mime_type TEXT NOT NULL,
-            file_size INTEGER NOT NULL,
-            sha256 TEXT NOT NULL,
-            status TEXT DEFAULT 'verified',
-            verification_note TEXT DEFAULT '',
-            uploaded_at TEXT
-        );
-
-        CREATE TABLE IF NOT EXISTS listings(
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            cat TEXT NOT NULL,
-            name TEXT NOT NULL,
-            area TEXT NOT NULL,
-            price INTEGER DEFAULT 0,
-            unit TEXT DEFAULT '',
-            rating REAL DEFAULT 4.0,
-            info TEXT DEFAULT '',
-            lat REAL DEFAULT 18.5204,
-            lng REAL DEFAULT 73.8567,
-            owner_id INTEGER,
-            address TEXT DEFAULT '',
-            phone TEXT DEFAULT '',
-            amenities TEXT DEFAULT '',
-            sharing_type TEXT DEFAULT '',
-            timings TEXT DEFAULT '',
-            status TEXT DEFAULT 'active',
-            views INTEGER DEFAULT 0,
-            created_at TEXT
-        );
-
-        CREATE TABLE IF NOT EXISTS saved(
-            user_id INTEGER NOT NULL,
-            listing_id INTEGER NOT NULL,
-            UNIQUE(user_id, listing_id)
-        );
-
-        CREATE TABLE IF NOT EXISTS enquiries(
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            listing_id INTEGER NOT NULL,
-            owner_id INTEGER,
-            bachelor_id INTEGER NOT NULL,
-            bachelor_name TEXT NOT NULL,
-            bachelor_email TEXT NOT NULL,
-            bachelor_phone TEXT DEFAULT '',
-            message TEXT NOT NULL,
-            move_in_date TEXT DEFAULT '',
-            status TEXT DEFAULT 'Pending',
-            owner_reply TEXT DEFAULT '',
-            replied_at TEXT DEFAULT '',
-            created_at TEXT
-        );
-
-        CREATE TABLE IF NOT EXISTS reviews(
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            listing_id INTEGER NOT NULL,
-            user_id INTEGER NOT NULL,
-            user_name TEXT NOT NULL,
-            rating INTEGER NOT NULL,
-            comment TEXT NOT NULL,
-            created_at TEXT
-        );
-
-        CREATE TABLE IF NOT EXISTS notifications(
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            user_id INTEGER NOT NULL,
-            kind TEXT DEFAULT 'info',
-            message TEXT NOT NULL,
-            is_read INTEGER DEFAULT 0,
-            created_at TEXT
-        );
-        """
-    )
-
-    # Migrate existing tables safely if settlein.db existed from earlier version
-    for col, defn in [
-        ("role", "TEXT DEFAULT 'bachelor'"),
-        ("phone", "TEXT DEFAULT ''"),
-        ("age", "INTEGER"),
-        ("gender", "TEXT DEFAULT ''"),
-        ("id_type", "TEXT DEFAULT ''"),
-        ("verification_status", "TEXT DEFAULT 'pending'"),
-        ("otp_verified", "INTEGER DEFAULT 0"),
-        ("shop_name", "TEXT DEFAULT ''"),
-        ("address", "TEXT DEFAULT ''"),
-        ("created_at", "TEXT"),
-    ]:
-        _ensure_column(conn, "users", col, defn)
-
-    for col, defn in [
-        ("owner_id", "INTEGER"),
-        ("address", "TEXT DEFAULT ''"),
-        ("phone", "TEXT DEFAULT ''"),
-        ("amenities", "TEXT DEFAULT ''"),
-        ("sharing_type", "TEXT DEFAULT ''"),
-        ("timings", "TEXT DEFAULT ''"),
-        ("status", "TEXT DEFAULT 'active'"),
-        ("views", "INTEGER DEFAULT 0"),
-        ("created_at", "TEXT"),
-    ]:
-        _ensure_column(conn, "listings", col, defn)
-
-    # Seed listings if empty
-    if not conn.execute("SELECT 1 FROM listings LIMIT 1").fetchone():
-        conn.executemany(
-            "INSERT INTO listings(cat,name,area,price,unit,rating,info,lat,lng,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)",
-            [(*row, now_iso()) for row in LISTINGS],
-        )
-
-    # Ensure a demo owner account exists and owns the Katraj sample properties if no owner exists
-    if not conn.execute("SELECT 1 FROM users WHERE role='owner' LIMIT 1").fetchone():
-        conn.execute(
-            """INSERT INTO users(name,email,password,role,phone,verification_status,otp_verified,shop_name,address,created_at)
-               VALUES(?,?,?,?,?,?,?,?,?,?)""",
-            (
-                "Rahul Sharma",
-                "owner@settlein.com",
-                generate_password_hash("Owner@123"),
-                "owner",
-                "+91 98765 43210",
-                "verified",
-                1,
-                "Sai PG & Mess",
-                "Katraj, Pune",
-                now_iso(),
-            ),
-        )
-        owner_id = conn.execute("SELECT last_insert_rowid()").fetchone()[0]
-        conn.execute(
-            "UPDATE listings SET owner_id=?, views=350, phone='+91 98765 43210' WHERE area='Katraj' AND cat IN ('pg','mess')",
-            (owner_id,),
-        )
-        # Seed sample enquiry & review for demo owner
-        katraj_pg = conn.execute("SELECT id FROM listings WHERE owner_id=? LIMIT 1", (owner_id,)).fetchone()
-        if katraj_pg:
-            lid = katraj_pg["id"]
-            conn.execute(
-                """INSERT INTO enquiries(listing_id,owner_id,bachelor_id,bachelor_name,bachelor_email,bachelor_phone,message,move_in_date,status,created_at)
-                   VALUES(?,?,?,?,?,?,?,?,?,?)""",
-                (lid, owner_id, 0, "Akash Patil", "akash@student.edu", "9822011223", "Is 2-sharing room available from next month with WiFi?", "2026-12-15", "Pending", now_iso()),
-            )
-            conn.execute(
-                """INSERT INTO reviews(listing_id,user_id,user_name,rating,comment,created_at)
-                   VALUES(?,?,?,?,?,?)""",
-                (lid, 0, "Sneha More", 5, "Clean rooms, reliable WiFi and hygienic mess nearby!", now_iso()),
-            )
-            conn.execute(
-                "INSERT INTO notifications(user_id,kind,message,is_read,created_at) VALUES(?,?,?,?,?)",
-                (owner_id, "enquiry", "New enquiry from Akash Patil for your Katraj listing", 0, now_iso()),
-            )
-
-    conn.commit()
-    conn.close()
-
-
-# -------------------- HELPERS --------------------
-def email_valid(email: str) -> bool:
-    return bool(re.match(r"^[^\s@]+@[^\s@]+\.[^\s@]{2,}$", email or ""))
-
-
-def send_otp_email(to_email: str, code: str) -> bool:
-    host = os.environ.get("SMTP_HOST")
-    user = os.environ.get("SMTP_USER")
-    pw = os.environ.get("SMTP_PASS")
-    port = int(os.environ.get("SMTP_PORT", "587"))
-    if not (host and user and pw):
-        return False
-    try:
-        msg = EmailMessage()
-        msg["Subject"] = "SettleIn Verification OTP"
-        msg["From"] = user
-        msg["To"] = to_email
-        msg.set_content(f"Your SettleIn 6-digit verification OTP is: {code}\nValid for 5 minutes.")
-        with smtplib.SMTP(host, port, timeout=10) as server:
-            server.starttls()
-            server.login(user, pw)
-            server.send_message(msg)
-        return True
-    except Exception:
-        return False
-
-
-def verify_otp_record(conn, email: str, code: str, purpose: str):
-    email = (email or "").strip().lower()
-    code = (code or "").strip()
-    if not re.match(r"^\d{6}$", code):
-        return False, "Enter a valid 6-digit OTP"
-    row = conn.execute(
-        "SELECT * FROM otp_codes WHERE email=? AND purpose=? ORDER BY id DESC LIMIT 1",
-        (email, purpose),
-    ).fetchone()
-    if not row:
-        return False, "Please request an OTP first"
-    if int(time.time()) > row["expires_at"]:
-        return False, "OTP has expired. Please resend a new OTP"
-    if row["attempts"] >= 5:
-        return False, "Too many wrong OTP attempts. Please request a new OTP"
-    if check_password_hash(row["code_hash"], code):
-        conn.execute("UPDATE otp_codes SET verified=1 WHERE id=?", (row["id"],))
-        conn.commit()
-        return True, "OTP verified successfully"
-    conn.execute("UPDATE otp_codes SET attempts=attempts+1 WHERE id=?", (row["id"],))
-    conn.commit()
-    return False, "Incorrect OTP. Please try again"
-
-
-def verify_and_store_document(file_storage, user_id: int, doc_type: str, doc_label: str):
-    """Validate extension, size, magic signature, and image integrity before storing."""
-    if not file_storage or not file_storage.filename:
-        return None, f"{doc_label} file is missing"
-
-    orig_name = secure_filename(file_storage.filename) or "document"
-    ext = os.path.splitext(orig_name)[1].lower()
-    if ext not in ALLOWED_EXTS:
-        return None, f"{doc_label}: Only JPG, PNG, or PDF files are allowed"
-
-    data = file_storage.read()
-    size = len(data)
-    if size < MIN_FILE_BYTES:
-        return None, f"{doc_label}: File is empty or corrupted"
-    if size > MAX_FILE_BYTES:
-        return None, f"{doc_label}: File exceeds 5 MB limit"
-
-    # Magic-byte header verification
-    mime = "application/octet-stream"
-    note = ""
-    if ext == ".pdf":
-        if not data.startswith(b"%PDF-"):
-            return None, f"{doc_label}: Invalid PDF file signature"
-        mime = "application/pdf"
-        note = f"Verified PDF document ({round(size / 1024, 1)} KB)"
-    elif ext == ".png":
-        if not data.startswith(b"\x89PNG\r\n\x1a\n"):
-            return None, f"{doc_label}: Invalid PNG image signature"
-        mime = "image/png"
-    elif ext in (".jpg", ".jpeg"):
-        if not data.startswith(b"\xff\xd8\xff"):
-            return None, f"{doc_label}: Invalid JPEG image signature"
-        mime = "image/jpeg"
-
-    if mime.startswith("image/"):
-        try:
-            with Image.open(BytesIO(data)) as img:
-                img.verify()
-            with Image.open(BytesIO(data)) as img2:
-                w, h = img2.size
-            if w < 80 or h < 80:
-                return None, f"{doc_label}: Image resolution too low ({w}x{h}px). Upload a clear document photo."
-            note = f"Verified {ext.upper().lstrip('.')} image ({w}x{h}px, {round(size / 1024, 1)} KB)"
-        except Exception:
-            return None, f"{doc_label}: Image file is unreadable or damaged"
-
-    sha256 = hashlib.sha256(data).hexdigest()
-    user_dir = os.path.join(UPLOAD_DIR, str(user_id))
-    os.makedirs(user_dir, exist_ok=True)
-    safe_name = f"{doc_type}_{uuid.uuid4().hex[:10]}{ext}"
-    rel_path = os.path.join(str(user_id), safe_name)
-    abs_path = os.path.join(UPLOAD_DIR, rel_path)
-    with open(abs_path, "wb") as fp:
-        fp.write(data)
-
-    return {
-        "doc_type": doc_type,
-        "doc_label": doc_label,
-        "original_filename": orig_name,
-        "stored_path": rel_path,
-        "mime_type": mime,
-        "file_size": size,
-        "sha256": sha256,
-        "status": "verified",
-        "verification_note": note,
-        "uploaded_at": now_iso(),
-    }, None
+app.teardown_appcontext(close_db)
 
 
 def resolve_coords(area: str, lat=None, lng=None):
@@ -382,49 +45,22 @@ def resolve_coords(area: str, lat=None, lng=None):
     return 18.5204, 73.8567
 
 
-def require_auth(role=None):
-    uid = session.get("uid")
-    if not uid:
-        return None, (jsonify(error="Please login first"), 401)
-    user = db().execute("SELECT * FROM users WHERE id=?", (uid,)).fetchone()
-    if not user:
-        session.clear()
-        return None, (jsonify(error="Session expired"), 401)
-    if role and user["role"] != role:
-        return None, (jsonify(error=f"Access restricted to {role} accounts"), 403)
-    return user, None
+def notify_admins(conn, kind: str, message: str):
+    admins = conn.execute("SELECT id FROM users WHERE role='admin' AND account_status='active'").fetchall()
+    now = now_iso()
+    for adm in admins:
+        conn.execute(
+            "INSERT INTO notifications(user_id,kind,message,is_read,created_at) VALUES(?,?,?,?,?)",
+            (adm["id"], kind, message, 0, now),
+        )
 
 
-def user_payload(u, conn):
-    docs = [
-        {
-            "id": d["id"],
-            "doc_type": d["doc_type"],
-            "doc_label": d["doc_label"],
-            "original_filename": d["original_filename"],
-            "mime_type": d["mime_type"],
-            "file_size": d["file_size"],
-            "status": d["status"],
-            "verification_note": d["verification_note"],
-            "uploaded_at": d["uploaded_at"],
-        }
-        for d in conn.execute("SELECT * FROM documents WHERE user_id=? ORDER BY id DESC", (u["id"],)).fetchall()
-    ]
-    return {
-        "id": u["id"],
-        "name": u["name"],
-        "email": u["email"],
-        "role": u["role"] or "bachelor",
-        "phone": u["phone"] or "",
-        "age": u["age"],
-        "gender": u["gender"] or "",
-        "id_type": u["id_type"] or "",
-        "verification_status": u["verification_status"] or "pending",
-        "otp_verified": bool(u["otp_verified"]),
-        "shop_name": u["shop_name"] or "",
-        "address": u["address"] or "",
-        "documents": docs,
-    }
+def redirect_for_role(role: str) -> str:
+    if role == "admin":
+        return "admin.html"
+    if role == "owner":
+        return "owner.html"
+    return "home.html"
 
 
 # -------------------- STATIC ENTRY --------------------
@@ -433,303 +69,137 @@ def index():
     return send_from_directory(app.static_folder, "login.html")
 
 
-# -------------------- OTP & AUTHENTICATION --------------------
-@app.post("/api/otp/send")
-def otp_send():
+# -------------------- AUTHENTICATION & EMAIL VERIFICATION --------------------
+@app.post("/api/auth/register")
+def auth_register():
     d = request.get_json(silent=True) or {}
+    name = (d.get("name") or "").strip()
     email = (d.get("email") or "").strip().lower()
-    purpose = (d.get("purpose") or "register").strip().lower()
+    password = d.get("password") or ""
+    confirm_password = d.get("confirm_password") or ""
+    raw_role = (d.get("role") or "user").strip().lower()
+    role = "user" if raw_role == "bachelor" else raw_role
+
+    if role == "admin":
+        return jsonify(error="Admin accounts cannot be created through public registration."), 403
+    if role not in ("user", "owner"):
+        return jsonify(error="Account type must be either User or Owner."), 400
+    if len(name) < 2:
+        return jsonify(error="Full name must be at least 2 characters long."), 400
     if not email_valid(email):
-        return jsonify(error="Please enter a valid email address"), 400
-    if purpose not in ("register", "login"):
-        purpose = "register"
+        return jsonify(error="Please enter a valid email address."), 400
+    ok_pw, pw_err = password_valid(password)
+    if not ok_pw:
+        return jsonify(error=pw_err), 400
+    if password != confirm_password:
+        return jsonify(error="Passwords do not match."), 400
 
     conn = db()
-    existing = conn.execute("SELECT id FROM users WHERE email=?", (email,)).fetchone()
-    if purpose == "register" and existing:
-        return jsonify(error="This email is already registered. Switch to Login tab."), 409
-    if purpose == "login" and not existing:
-        return jsonify(error="No account found with this email."), 404
+    existing = conn.execute("SELECT * FROM users WHERE email=?", (email,)).fetchone()
+    now = now_iso()
+    pw_hash = generate_password_hash(password)
+    created_new = False
 
-    code = f"{secrets.randbelow(900000) + 100000}"
-    expires_at = int(time.time()) + 300
-    conn.execute(
-        "INSERT INTO otp_codes(email,purpose,code_hash,expires_at,attempts,verified,created_at) VALUES(?,?,?,?,0,0,?)",
-        (email, purpose, generate_password_hash(code), expires_at, now_iso()),
-    )
+    if existing:
+        if existing["email_verified"]:
+            return jsonify(error="An account with this email already exists. Please log in."), 409
+        # Unverified pending registration: update details and resend OTP
+        conn.execute(
+            """UPDATE users
+               SET name=?, password=?, role=?, updated_at=?
+               WHERE id=?""",
+            (name, pw_hash, role, now, existing["id"]),
+        )
+        user_id = existing["id"]
+    else:
+        cur = conn.execute(
+            """INSERT INTO users(name,email,password,role,verification_status,otp_verified,email_verified,document_status,account_status,created_at,updated_at)
+               VALUES(?,?,?,?,?,?,?,?,?,?,?)""",
+            (name, email, pw_hash, role, "not_submitted", 0, 0, "not_submitted", "active", now, now),
+        )
+        user_id = cur.lastrowid
+        created_new = True
+
     conn.commit()
 
-    sent_email = send_otp_email(email, code)
-    print(f"[SettleIn OTP] {email} ({purpose}) -> {code}")
-    resp = {
-        "ok": True,
-        "message": f"OTP sent to {email}" if sent_email else f"OTP generated for {email} (local preview)",
-        "expires_in": 300,
-        "delivery": "email" if sent_email else "local-preview",
-    }
-    if not sent_email:
-        resp["demo_otp"] = code
-    return jsonify(resp)
+    sent, msg, status_code, cooldown = issue_and_send_otp(conn, email, "register", recipient_name=name)
+    if not sent:
+        if created_new:
+            conn.execute("DELETE FROM users WHERE id=? AND email_verified=0", (user_id,))
+            conn.commit()
+        return jsonify(error=msg, retry_after=cooldown), status_code
+
+    cfg = otp_config()
+    return jsonify(
+        ok=True,
+        email=email,
+        role=role,
+        message=msg,
+        expires_in=cfg["expiry_seconds"],
+        cooldown_seconds=cooldown,
+    ), 201
 
 
-@app.post("/api/otp/verify")
-def otp_verify():
+@app.post("/api/auth/verify-email")
+def auth_verify_email():
     d = request.get_json(silent=True) or {}
     email = (d.get("email") or "").strip().lower()
-    code = (d.get("code") or "").strip()
-    purpose = (d.get("purpose") or "register").strip().lower()
-    ok, msg = verify_otp_record(db(), email, code, purpose)
+    code = (d.get("otp_code") or d.get("code") or "").strip()
+
+    if not email_valid(email):
+        return jsonify(error="Please enter a valid email address."), 400
+
+    conn = db()
+    u = conn.execute("SELECT * FROM users WHERE email=?", (email,)).fetchone()
+    if not u:
+        return jsonify(error="Account not found for this email."), 404
+    if u["email_verified"]:
+        return jsonify(ok=True, message="Email is already verified. You can log in now.")
+
+    ok, msg = verify_otp_record(conn, email, code, "register")
     if not ok:
         return jsonify(verified=False, error=msg), 400
-    return jsonify(verified=True, message=msg)
-
-
-@app.post("/api/auth/register/bachelor")
-def register_bachelor():
-    f = request.form
-    name = (f.get("name") or "").strip()
-    email = (f.get("email") or "").strip().lower()
-    password = f.get("password") or ""
-    phone = (f.get("phone") or "").strip()
-    gender = (f.get("gender") or "").strip()
-    id_type = (f.get("id_type") or "College ID").strip()
-    otp_code = (f.get("otp_code") or "").strip()
-    try:
-        age = int(f.get("age") or 0)
-    except ValueError:
-        age = 0
-
-    if len(name) < 3:
-        return jsonify(error="Full name must be at least 3 characters"), 400
-    if not (16 <= age <= 60):
-        return jsonify(error="Age must be between 16 and 60"), 400
-    if not gender:
-        return jsonify(error="Please select your gender"), 400
-    if not email_valid(email):
-        return jsonify(error="Invalid email address"), 400
-    if len(password) < 8:
-        return jsonify(error="Password must be at least 8 characters"), 400
-
-    conn = db()
-    if conn.execute("SELECT 1 FROM users WHERE email=?", (email,)).fetchone():
-        return jsonify(error="Email already registered. Please login."), 409
-
-    ok_otp, otp_msg = verify_otp_record(conn, email, otp_code, "register")
-    if not ok_otp:
-        return jsonify(error=otp_msg), 400
-
-    id_file = request.files.get("id_file")
-    if not id_file:
-        return jsonify(error=f"Please upload your {id_type} document for verification"), 400
-
-    cur = conn.execute(
-        """INSERT INTO users(name,email,password,role,phone,age,gender,id_type,verification_status,otp_verified,created_at)
-           VALUES(?,?,?,?,?,?,?,?,'verified',1,?)""",
-        (name, email, generate_password_hash(password), "bachelor", phone, age, gender, id_type, now_iso()),
-    )
-    uid = cur.lastrowid
-
-    doc_meta, doc_err = verify_and_store_document(id_file, uid, "bachelor_id", id_type)
-    if doc_err:
-        conn.rollback()
-        return jsonify(error=doc_err), 400
 
     conn.execute(
-        """INSERT INTO documents(user_id,doc_type,doc_label,original_filename,stored_path,mime_type,file_size,sha256,status,verification_note,uploaded_at)
-           VALUES(?,?,?,?,?,?,?,?,?,?,?)""",
-        (
-            uid,
-            doc_meta["doc_type"],
-            doc_meta["doc_label"],
-            doc_meta["original_filename"],
-            doc_meta["stored_path"],
-            doc_meta["mime_type"],
-            doc_meta["file_size"],
-            doc_meta["sha256"],
-            doc_meta["status"],
-            doc_meta["verification_note"],
-            doc_meta["uploaded_at"],
-        ),
+        "UPDATE users SET email_verified=1, otp_verified=1, updated_at=? WHERE id=?",
+        (now_iso(), u["id"]),
     )
     conn.commit()
-
-    session["uid"] = uid
-    session["name"] = name
-    session["role"] = "bachelor"
-    u = conn.execute("SELECT * FROM users WHERE id=?", (uid,)).fetchone()
-    return jsonify(ok=True, redirect="home.html", user=user_payload(u, conn))
+    return jsonify(ok=True, verified=True, message="Email verified successfully! You can now log in.")
 
 
-@app.post("/api/auth/register/owner")
-def register_owner():
-    f = request.form
-    name = (f.get("name") or "").strip()
-    email = (f.get("email") or "").strip().lower()
-    password = f.get("password") or ""
-    phone = (f.get("phone") or "").strip()
-    prop_type = (f.get("property_type") or "").strip()
-    prop_name = (f.get("property_name") or "").strip()
-    address = (f.get("address") or "").strip()
-    area = (f.get("area") or "").strip() or "Pune"
-    mess_detail = (f.get("mess_detail") or "").strip()
-    amenities = (f.get("amenities") or "WiFi, Drinking Water, CCTV").strip()
-    sharing_type = (f.get("sharing_type") or "").strip()
-    timings = (f.get("timings") or "").strip()
-    otp_code = (f.get("otp_code") or "").strip()
-    try:
-        price = max(0, int(f.get("price") or 0))
-    except ValueError:
-        price = 0
-
-    try:
-        services = json.loads(f.get("services") or "[]")
-        if not isinstance(services, list):
-            services = []
-    except Exception:
-        services = [s.strip() for s in (f.get("services") or "").split(",") if s.strip()]
-
-    if len(name) < 2:
-        return jsonify(error="Owner name must be at least 2 characters"), 400
+@app.post("/api/auth/resend-otp")
+def auth_resend_otp():
+    d = request.get_json(silent=True) or {}
+    email = (d.get("email") or "").strip().lower()
+    purpose = (d.get("purpose") or "register").strip().lower()
+    if purpose not in ("register", "reset"):
+        purpose = "register"
     if not email_valid(email):
-        return jsonify(error="Invalid email address"), 400
-    if len(password) < 8:
-        return jsonify(error="Password must be at least 8 characters"), 400
-    if not prop_type or len(prop_name) < 2 or len(address) < 4:
-        return jsonify(error="Please fill property type, name, and full address"), 400
-    if not services:
-        services = [prop_type]
+        return jsonify(error="Please enter a valid email address."), 400
 
     conn = db()
-    if conn.execute("SELECT 1 FROM users WHERE email=?", (email,)).fetchone():
-        return jsonify(error="Email already registered. Please login."), 409
+    u = conn.execute("SELECT * FROM users WHERE email=?", (email,)).fetchone()
+    if purpose == "register":
+        if not u:
+            return jsonify(error="No registration found for this email."), 404
+        if u["email_verified"]:
+            return jsonify(error="This email is already verified. Please log in."), 400
+    else:
+        if not u or (u["account_status"] or "active") != "active":
+            return jsonify(ok=True, message="If an active account exists, a verification code has been sent."), 200
 
-    ok_otp, otp_msg = verify_otp_record(conn, email, otp_code, "register")
-    if not ok_otp:
-        return jsonify(error=otp_msg), 400
+    sent, msg, status_code, cooldown = issue_and_send_otp(conn, email, purpose, recipient_name=u["name"])
+    if not sent:
+        return jsonify(error=msg, retry_after=cooldown), status_code
 
-    # Check required documents
-    is_pg = prop_type == "PG" or "PG" in services
-    is_flat = prop_type == "Flat" or "Flat" in services
-    is_mess = prop_type == "Mess" or "Mess" in services
-
-    idproof_file = request.files.get("idproof")
-    pgreg_file = request.files.get("pgreg")
-    flat_file = request.files.get("flat")
-    mess_file = request.files.get("mess")
-
-    if not idproof_file:
-        return jsonify(error="Property Identity Proof document is required"), 400
-    if is_pg and not pgreg_file:
-        return jsonify(error="PG Registration Document is required"), 400
-    if is_flat and not flat_file:
-        return jsonify(error="Flat Ownership Proof is required"), 400
-    if is_mess and (not mess_detail or not mess_file):
-        return jsonify(error="Mess details and FSSAI/Licence proof are required for Mess owners"), 400
-
-    cur = conn.execute(
-        """INSERT INTO users(name,email,password,role,phone,id_type,verification_status,otp_verified,shop_name,address,created_at)
-           VALUES(?,?,?,?,?,'Owner KYC','verified',1,?,?,?)""",
-        (name, email, generate_password_hash(password), "owner", phone, prop_name, f"{address}, {area}", now_iso()),
+    cfg = otp_config()
+    return jsonify(
+        ok=True,
+        message=msg,
+        expires_in=cfg["expiry_seconds"],
+        cooldown_seconds=cooldown,
     )
-    uid = cur.lastrowid
-
-    doc_specs = [("idproof", "Property Identity Proof", idproof_file)]
-    if pgreg_file:
-        doc_specs.append(("pgreg", "PG Registration Document", pgreg_file))
-    if flat_file:
-        doc_specs.append(("flat", "Flat Ownership Proof", flat_file))
-    if mess_file:
-        doc_specs.append(("mess", "Mess FSSAI / Licence Proof", mess_file))
-
-    for dtype, dlabel, fobj in doc_specs:
-        meta, err = verify_and_store_document(fobj, uid, dtype, dlabel)
-        if err:
-            conn.rollback()
-            return jsonify(error=err), 400
-        conn.execute(
-            """INSERT INTO documents(user_id,doc_type,doc_label,original_filename,stored_path,mime_type,file_size,sha256,status,verification_note,uploaded_at)
-               VALUES(?,?,?,?,?,?,?,?,?,?,?)""",
-            (
-                uid,
-                meta["doc_type"],
-                meta["doc_label"],
-                meta["original_filename"],
-                meta["stored_path"],
-                meta["mime_type"],
-                meta["file_size"],
-                meta["sha256"],
-                meta["status"],
-                meta["verification_note"],
-                meta["uploaded_at"],
-            ),
-        )
-
-    lat, lng = resolve_coords(area or address, f.get("lat"), f.get("lng"))
-    base_cat = "mess" if prop_type == "Mess" else "pg"
-    default_price = price if price > 0 else (2800 if base_cat == "mess" else 6500)
-    info_parts = [f"{prop_type} by {name}", address]
-    if sharing_type:
-        info_parts.append(sharing_type)
-    if amenities:
-        info_parts.append(amenities)
-    if prop_type == "Mess" and mess_detail:
-        info_parts.append(mess_detail)
-
-    conn.execute(
-        """INSERT INTO listings(cat,name,area,price,unit,rating,info,lat,lng,owner_id,address,phone,amenities,sharing_type,timings,status,views,created_at)
-           VALUES(?,?,?,?,?,4.5,?,?,?,?,?,?,?,?,?,'active',1,?)""",
-        (
-            base_cat,
-            prop_name,
-            area,
-            default_price,
-            "month",
-            " | ".join(info_parts),
-            lat,
-            lng,
-            uid,
-            address,
-            phone,
-            amenities,
-            sharing_type or prop_type,
-            timings,
-            now_iso(),
-        ),
-    )
-
-    # If owner selected Mess as an additional service alongside PG/Flat/Hotel, create Mess listing too
-    if is_mess and prop_type != "Mess":
-        conn.execute(
-            """INSERT INTO listings(cat,name,area,price,unit,rating,info,lat,lng,owner_id,address,phone,amenities,sharing_type,timings,status,views,created_at)
-               VALUES('mess',?,?,?,?,4.5,?,?,?,?,?,?,?,'Mess Service',?,'active',1,?)""",
-            (
-                f"{prop_name} Mess",
-                area,
-                2800,
-                "month",
-                mess_detail or f"Hygienic mess at {prop_name}, {address}",
-                lat,
-                lng,
-                uid,
-                address,
-                phone,
-                "Home Food, Tiffin",
-                timings or "8 AM - 10 PM",
-                now_iso(),
-            ),
-        )
-
-    conn.execute(
-        "INSERT INTO notifications(user_id,kind,message,is_read,created_at) VALUES(?,?,?,?,?)",
-        (uid, "approval", f"Welcome {name}! Your OTP & documents are verified and '{prop_name}' is live on SettleIn.", 0, now_iso()),
-    )
-    conn.commit()
-
-    session["uid"] = uid
-    session["name"] = name
-    session["role"] = "owner"
-    u = conn.execute("SELECT * FROM users WHERE id=?", (uid,)).fetchone()
-    return jsonify(ok=True, redirect="owner.html", user=user_payload(u, conn))
 
 
 @app.post("/api/auth/login")
@@ -737,69 +207,109 @@ def auth_login():
     d = request.get_json(silent=True) or {}
     email = (d.get("email") or "").strip().lower()
     password = d.get("password") or ""
-    otp_code = (d.get("otp_code") or "").strip()
     wanted_role = (d.get("role") or "").strip().lower()
+    if wanted_role == "bachelor":
+        wanted_role = "user"
 
     if not email_valid(email):
-        return jsonify(error="Please enter a valid email address"), 400
+        return jsonify(error="Please enter a valid email address."), 400
+    if not password:
+        return jsonify(error="Please enter your password."), 400
+
+    conn = db()
+    u = conn.execute("SELECT * FROM users WHERE email=?", (email,)).fetchone()
+    if not u or not check_password_hash(u["password"], password):
+        return jsonify(error="Invalid email or password."), 401
+
+    if (u["account_status"] or "active") != "active":
+        return jsonify(error="Your account has been suspended. Please contact an administrator."), 403
+
+    actual_role = (u["role"] or "user").lower()
+    if actual_role == "bachelor":
+        actual_role = "user"
+
+    if wanted_role and actual_role != wanted_role:
+        role_label = {"user": "User", "owner": "Owner", "admin": "Admin"}.get(actual_role, actual_role.title())
+        return jsonify(error=f"This account is registered as {role_label}. Please select the {role_label} role to log in."), 403
+
+    if not u["email_verified"]:
+        return (
+            jsonify(
+                error="Your email address is not verified yet. Please verify the OTP sent to your email before logging in.",
+                code="EMAIL_NOT_VERIFIED",
+                email=email,
+            ),
+            403,
+        )
+
+    session.clear()
+    session["uid"] = u["id"]
+    session["name"] = u["name"]
+    session["role"] = actual_role
+    return jsonify(ok=True, redirect=redirect_for_role(actual_role), user=user_payload(u, conn))
+
+
+@app.post("/api/auth/forgot-password")
+def auth_forgot_password():
+    d = request.get_json(silent=True) or {}
+    email = (d.get("email") or "").strip().lower()
+    if not email_valid(email):
+        return jsonify(error="Please enter a valid email address."), 400
+
+    conn = db()
+    u = conn.execute("SELECT * FROM users WHERE email=?", (email,)).fetchone()
+    if not u or (u["account_status"] or "active") != "active":
+        return jsonify(
+            ok=True,
+            message="If an account exists for that email, a password reset code has been sent.",
+            cooldown_seconds=otp_config()["cooldown_seconds"],
+        )
+
+    sent, msg, status_code, cooldown = issue_and_send_otp(conn, email, "reset", recipient_name=u["name"])
+    if not sent:
+        return jsonify(error=msg, retry_after=cooldown), status_code
+
+    return jsonify(
+        ok=True,
+        message=f"Password reset code sent to {email}.",
+        expires_in=otp_config()["expiry_seconds"],
+        cooldown_seconds=cooldown,
+    )
+
+
+@app.post("/api/auth/reset-password")
+def auth_reset_password():
+    d = request.get_json(silent=True) or {}
+    email = (d.get("email") or "").strip().lower()
+    code = (d.get("otp_code") or d.get("code") or "").strip()
+    new_password = d.get("new_password") or ""
+    confirm_password = d.get("confirm_password") or ""
+
+    if not email_valid(email):
+        return jsonify(error="Please enter a valid email address."), 400
+    ok_pw, pw_err = password_valid(new_password)
+    if not ok_pw:
+        return jsonify(error=pw_err), 400
+    if new_password != confirm_password:
+        return jsonify(error="Passwords do not match."), 400
 
     conn = db()
     u = conn.execute("SELECT * FROM users WHERE email=?", (email,)).fetchone()
     if not u:
-        return jsonify(error="No account found with that email"), 401
+        return jsonify(error="Invalid reset request."), 400
 
-    actual_role = u["role"] or "bachelor"
-    if wanted_role and actual_role != wanted_role:
-        return jsonify(error=f"This email is registered as {actual_role.title()}. Please switch role tab to {actual_role.title()}."), 403
+    ok, msg = verify_otp_record(conn, email, code, "reset")
+    if not ok:
+        return jsonify(error=msg), 400
 
-    if otp_code:
-        ok_otp, otp_msg = verify_otp_record(conn, email, otp_code, "login")
-        if not ok_otp:
-            return jsonify(error=otp_msg), 401
-    else:
-        if not password or not check_password_hash(u["password"], password):
-            return jsonify(error="Wrong email or password"), 401
-
-    session["uid"] = u["id"]
-    session["name"] = u["name"]
-    session["role"] = actual_role
-    redirect_to = "owner.html" if actual_role == "owner" else "home.html"
-    return jsonify(ok=True, redirect=redirect_to, user=user_payload(u, conn))
-
-
-# Legacy compatibility endpoints
-@app.post("/api/signup")
-def legacy_signup():
-    d = request.get_json(silent=True) or {}
-    email = (d.get("email") or "").strip().lower()
-    name = (d.get("name") or "").strip()
-    pw = d.get("password") or ""
-    if not (name and email_valid(email) and len(pw) >= 6):
-        return jsonify(error="Valid name, email and password required"), 400
-    conn = db()
-    try:
-        conn.execute(
-            "INSERT INTO users(name,email,password,role,created_at) VALUES(?,?,?,'bachelor',?)",
-            (name, email, generate_password_hash(pw), now_iso()),
-        )
-        conn.commit()
-    except sqlite3.IntegrityError:
-        return jsonify(error="Email already registered"), 400
-    u = conn.execute("SELECT * FROM users WHERE email=?", (email,)).fetchone()
-    session["uid"], session["name"], session["role"] = u["id"], u["name"], "bachelor"
-    return jsonify(name=u["name"], role="bachelor")
-
-
-@app.post("/api/login")
-def legacy_login():
-    d = request.get_json(silent=True) or {}
-    email = (d.get("email") or "").strip().lower()
-    pw = d.get("password") or ""
-    u = db().execute("SELECT * FROM users WHERE email=?", (email,)).fetchone()
-    if not u or not check_password_hash(u["password"], pw):
-        return jsonify(error="Wrong email or password"), 401
-    session["uid"], session["name"], session["role"] = u["id"], u["name"], (u["role"] or "bachelor")
-    return jsonify(name=u["name"], role=session["role"])
+    conn.execute(
+        """UPDATE users
+           SET password=?, email_verified=1, otp_verified=1, updated_at=?
+           WHERE id=?""",
+        (generate_password_hash(new_password), now_iso(), u["id"]),
+    )
+    conn.commit()
+    return jsonify(ok=True, message="Password reset successful! You can now log in with your new password.")
 
 
 @app.get("/api/me")
@@ -816,21 +326,164 @@ def logout():
     return jsonify(ok=True)
 
 
+# -------------------- PROFILE & DOCUMENT VERIFICATION --------------------
+@app.get("/api/profile")
+def get_profile():
+    u, err = require_auth()
+    if err:
+        return err
+    conn = db()
+    notes = [
+        dict(r)
+        for r in conn.execute("SELECT * FROM notifications WHERE user_id=? ORDER BY id DESC LIMIT 15", (u["id"],)).fetchall()
+    ]
+    data = user_payload(u, conn)
+    data["notifications"] = notes
+    return jsonify(data)
+
+
+@app.put("/api/profile")
+def update_profile():
+    u, err = require_auth()
+    if err:
+        return err
+    d = request.get_json(silent=True) or {}
+    name = (d.get("name") or u["name"]).strip()
+    phone = (d.get("phone") if d.get("phone") is not None else (u["phone"] or "")).strip()
+    gender = (d.get("gender") if d.get("gender") is not None else (u["gender"] or "")).strip()
+    address = (d.get("address") if d.get("address") is not None else (u["address"] or "")).strip()
+    shop_name = (d.get("shop_name") if d.get("shop_name") is not None else (u["shop_name"] or "")).strip()
+    age = u["age"]
+    if d.get("age") not in (None, ""):
+        try:
+            age_val = int(d.get("age"))
+            if not (16 <= age_val <= 100):
+                return jsonify(error="Age must be between 16 and 100."), 400
+            age = age_val
+        except (TypeError, ValueError):
+            return jsonify(error="Please enter a valid age."), 400
+
+    if len(name) < 2:
+        return jsonify(error="Full name must be at least 2 characters."), 400
+
+    conn = db()
+    conn.execute(
+        """UPDATE users
+           SET name=?, phone=?, age=?, gender=?, address=?, shop_name=?, updated_at=?
+           WHERE id=?""",
+        (name, phone, age, gender, address, shop_name, now_iso(), u["id"]),
+    )
+    session["name"] = name
+    conn.commit()
+    updated = conn.execute("SELECT * FROM users WHERE id=?", (u["id"],)).fetchone()
+    return jsonify(ok=True, user=user_payload(updated, conn))
+
+
+@app.post("/api/profile/documents")
+def upload_verification_document():
+    u, err = require_auth(roles=["user", "owner"])
+    if err:
+        return err
+
+    if not u["email_verified"]:
+        return jsonify(error="Please verify your email address before submitting identity documents."), 403
+
+    current_status = u["document_status"] or "not_submitted"
+    if current_status in ("pending_review", "approved"):
+        return (
+            jsonify(
+                error=f"Your document verification is currently '{current_status.replace('_', ' ')}' and cannot be modified."
+            ),
+            403,
+        )
+
+    doc_type = (request.form.get("doc_type") or "").strip().lower()
+    doc_label = (request.form.get("doc_label") or "").strip()
+    fobj = request.files.get("file")
+
+    allowed_types = {
+        "college_id": "College / University ID",
+        "aadhaar": "Aadhaar Card",
+        "pan": "PAN Card",
+        "driving_license": "Driving License",
+        "passport": "Passport",
+        "property_proof": "Property Ownership / Rental Agreement",
+        "pg_registration": "PG Registration Certificate",
+        "fssai_licence": "FSSAI / Mess Licence",
+    }
+    if doc_type not in allowed_types:
+        return jsonify(error="Please select a valid document type."), 400
+    if not doc_label:
+        doc_label = allowed_types[doc_type]
+
+    meta, doc_err = verify_and_store_document(fobj, u["id"], doc_type, doc_label)
+    if doc_err:
+        return jsonify(error=doc_err), 400
+
+    conn = db()
+    now = now_iso()
+    cur = conn.execute(
+        """INSERT INTO documents(user_id,doc_type,doc_label,original_filename,stored_path,mime_type,file_size,sha256,status,verification_note,uploaded_at)
+           VALUES(?,?,?,?,?,?,?,?,?,?,?)""",
+        (
+            u["id"],
+            meta["doc_type"],
+            meta["doc_label"],
+            meta["original_filename"],
+            meta["stored_path"],
+            meta["mime_type"],
+            meta["file_size"],
+            meta["sha256"],
+            "pending_review",
+            meta["verification_note"],
+            now,
+        ),
+    )
+    conn.execute(
+        """UPDATE users
+           SET id_type=?, document_status='pending_review', verification_status='pending_review',
+               rejection_reason='', doc_submitted_at=?, updated_at=?
+           WHERE id=?""",
+        (doc_label, now, now, u["id"]),
+    )
+    notify_admins(conn, "verification", f"New document verification request from {u['name']} ({u['role']}).")
+    conn.commit()
+    updated = conn.execute("SELECT * FROM users WHERE id=?", (u["id"],)).fetchone()
+    meta["id"] = cur.lastrowid
+    return jsonify(ok=True, message="Document uploaded and submitted for administrator review.", document=meta, user=user_payload(updated, conn)), 201
+
+
 @app.get("/api/documents/<int:doc_id>/file")
 def view_document(doc_id):
     u, err = require_auth()
     if err:
         return err
-    doc = db().execute("SELECT * FROM documents WHERE id=? AND user_id=?", (doc_id, u["id"])).fetchone()
+    conn = db()
+    if (u["role"] or "user") == "admin":
+        doc = conn.execute("SELECT * FROM documents WHERE id=?", (doc_id,)).fetchone()
+    else:
+        doc = conn.execute("SELECT * FROM documents WHERE id=? AND user_id=?", (doc_id, u["id"])).fetchone()
     if not doc:
-        return jsonify(error="Document not found"), 404
-    abs_path = os.path.join(UPLOAD_DIR, doc["stored_path"])
+        return jsonify(error="Document not found or access denied."), 404
+    upload_dir = get_upload_dir()
+    abs_path = os.path.abspath(os.path.join(upload_dir, doc["stored_path"]))
+    if not abs_path.startswith(os.path.abspath(upload_dir)):
+        return jsonify(error="Invalid document path."), 403
     if not os.path.isfile(abs_path):
-        return jsonify(error="File missing on server"), 404
+        return jsonify(error="File missing on server."), 404
     return send_from_directory(os.path.dirname(abs_path), os.path.basename(abs_path), mimetype=doc["mime_type"])
 
 
-# -------------------- LISTINGS, SAVED, ENQUIRIES, REVIEWS --------------------
+@app.get("/api/listing-images/<int:owner_id>/<path:filename>")
+def serve_listing_image(owner_id, filename):
+    upload_dir = get_upload_dir()
+    target_dir = os.path.abspath(os.path.join(upload_dir, "listings", str(owner_id)))
+    if not os.path.isdir(target_dir):
+        return jsonify(error="Image not found"), 404
+    return send_from_directory(target_dir, filename)
+
+
+# -------------------- LISTINGS, SAVED, ENQUIRIES, REVIEWS, REPORTS --------------------
 @app.get("/api/listings")
 def listings():
     conn = db()
@@ -839,14 +492,18 @@ def listings():
     area = (request.args.get("area") or "").strip()
     max_price = request.args.get("max_price")
     tag = (request.args.get("tag") or "").strip()
+    sort_by = (request.args.get("sort") or "rating").strip().lower()
 
     sql = """
         SELECT l.*,
-               COALESCE(u.name, 'SettleIn Verified') AS owner_name,
+               COALESCE(u.name, 'SettleIn Guide') AS owner_name,
+               CASE WHEN u.id IS NOT NULL AND u.document_status='approved' THEN 1 ELSE 0 END AS owner_verified,
                (SELECT COUNT(*) FROM reviews r WHERE r.listing_id = l.id) AS review_count
         FROM listings l
         LEFT JOIN users u ON u.id = l.owner_id
         WHERE COALESCE(l.status, 'active') != 'hidden'
+          AND COALESCE(l.moderation_status, 'approved') != 'removed'
+          AND (u.id IS NULL OR COALESCE(u.account_status, 'active') = 'active')
     """
     args = []
     if cat and cat != "all":
@@ -872,7 +529,15 @@ def listings():
         sql += " AND (l.info LIKE ? OR l.amenities LIKE ? OR l.sharing_type LIKE ?)"
         args.extend([tlike, tlike, tlike])
 
-    sql += " ORDER BY l.rating DESC, l.id DESC"
+    if sort_by == "price_asc":
+        sql += " ORDER BY CASE WHEN l.price=0 THEN 999999 ELSE l.price END ASC, l.rating DESC"
+    elif sort_by == "price_desc":
+        sql += " ORDER BY l.price DESC, l.rating DESC"
+    elif sort_by == "popular":
+        sql += " ORDER BY COALESCE(l.views, 0) DESC, l.rating DESC"
+    else:
+        sql += " ORDER BY l.rating DESC, l.id DESC"
+
     rows = [dict(r) for r in conn.execute(sql, args).fetchall()]
 
     uid = session.get("uid")
@@ -888,8 +553,13 @@ def listings():
 def listing_detail(listing_id):
     conn = db()
     row = conn.execute(
-        """SELECT l.*, COALESCE(u.name, 'SettleIn Partner') AS owner_name, COALESCE(u.phone, l.phone) AS contact_phone
-           FROM listings l LEFT JOIN users u ON u.id=l.owner_id WHERE l.id=?""",
+        """SELECT l.*,
+                  COALESCE(u.name, 'SettleIn Guide') AS owner_name,
+                  COALESCE(u.phone, l.phone) AS contact_phone,
+                  CASE WHEN u.id IS NOT NULL AND u.document_status='approved' THEN 1 ELSE 0 END AS owner_verified
+           FROM listings l
+           LEFT JOIN users u ON u.id=l.owner_id
+           WHERE l.id=? AND COALESCE(l.moderation_status, 'approved') != 'removed'""",
         (listing_id,),
     ).fetchone()
     if not row:
@@ -931,9 +601,14 @@ def get_saved():
         return err
     rows = db().execute(
         """SELECT l.*, 1 AS is_saved,
+                  COALESCE(u.name, 'SettleIn Guide') AS owner_name,
+                  CASE WHEN u.id IS NOT NULL AND u.document_status='approved' THEN 1 ELSE 0 END AS owner_verified,
                   (SELECT COUNT(*) FROM reviews r WHERE r.listing_id = l.id) AS review_count
-           FROM listings l JOIN saved s ON s.listing_id=l.id
-           WHERE s.user_id=? ORDER BY l.rating DESC""",
+           FROM listings l
+           JOIN saved s ON s.listing_id=l.id
+           LEFT JOIN users u ON u.id=l.owner_id
+           WHERE s.user_id=? AND COALESCE(l.moderation_status, 'approved') != 'removed'
+           ORDER BY l.rating DESC""",
         (u["id"],),
     ).fetchall()
     return jsonify([dict(r) for r in rows])
@@ -944,6 +619,20 @@ def create_enquiry():
     u, err = require_auth()
     if err:
         return err
+
+    if not is_fully_verified(u):
+        return (
+            jsonify(
+                error=(
+                    "Complete your email and document verification to directly enquire with PG and mess owners. "
+                    "You can continue browsing listings and exploring routes in the meantime."
+                ),
+                code="VERIFICATION_REQUIRED",
+                verification=verification_summary(u),
+            ),
+            403,
+        )
+
     d = request.get_json(silent=True) or {}
     try:
         listing_id = int(d.get("listing_id") or 0)
@@ -954,25 +643,32 @@ def create_enquiry():
     move_in = (d.get("move_in_date") or "").strip()
 
     if not listing_id or len(message) < 4:
-        return jsonify(error="Please enter your enquiry message (at least 4 characters)"), 400
+        return jsonify(error="Please enter your enquiry message (at least 4 characters)."), 400
 
     conn = db()
-    listing = conn.execute("SELECT * FROM listings WHERE id=?", (listing_id,)).fetchone()
+    listing = conn.execute(
+        "SELECT * FROM listings WHERE id=? AND COALESCE(status,'active')!='hidden' AND COALESCE(moderation_status,'approved')!='removed'",
+        (listing_id,),
+    ).fetchone()
     if not listing:
-        return jsonify(error="Property/service not found"), 404
+        return jsonify(error="Property or service listing not found."), 404
 
+    if listing["owner_id"] and listing["owner_id"] == u["id"]:
+        return jsonify(error="You cannot send an enquiry to your own listing."), 400
+
+    now = now_iso()
     conn.execute(
         """INSERT INTO enquiries(listing_id,owner_id,bachelor_id,bachelor_name,bachelor_email,bachelor_phone,message,move_in_date,status,created_at)
            VALUES(?,?,?,?,?,?,?,?,'Pending',?)""",
-        (listing_id, listing["owner_id"], u["id"], u["name"], u["email"], phone, message, move_in, now_iso()),
+        (listing_id, listing["owner_id"], u["id"], u["name"], u["email"], phone, message, move_in, now),
     )
     if listing["owner_id"]:
         conn.execute(
             "INSERT INTO notifications(user_id,kind,message,is_read,created_at) VALUES(?,?,?,?,?)",
-            (listing["owner_id"], "enquiry", f"New enquiry from {u['name']} for {listing['name']}", 0, now_iso()),
+            (listing["owner_id"], "enquiry", f"New verified enquiry from {u['name']} for {listing['name']}", 0, now),
         )
     conn.commit()
-    return jsonify(ok=True, message=f"Enquiry sent to {listing['name']}!")
+    return jsonify(ok=True, message=f"Enquiry sent to {listing['name']}!"), 201
 
 
 @app.get("/api/my-enquiries")
@@ -1001,16 +697,17 @@ def add_review(listing_id):
         rating = 0
     comment = (d.get("comment") or "").strip()
     if not (1 <= rating <= 5) or len(comment) < 3:
-        return jsonify(error="Select 1-5 stars and write a short review"), 400
+        return jsonify(error="Select 1-5 stars and write a short review."), 400
 
     conn = db()
     listing = conn.execute("SELECT * FROM listings WHERE id=?", (listing_id,)).fetchone()
     if not listing:
-        return jsonify(error="Listing not found"), 404
+        return jsonify(error="Listing not found."), 404
 
+    now = now_iso()
     conn.execute(
         "INSERT INTO reviews(listing_id,user_id,user_name,rating,comment,created_at) VALUES(?,?,?,?,?,?)",
-        (listing_id, u["id"], u["name"], rating, comment, now_iso()),
+        (listing_id, u["id"], u["name"], rating, comment, now),
     )
     avg_row = conn.execute("SELECT AVG(rating) AS avg_r FROM reviews WHERE listing_id=?", (listing_id,)).fetchone()
     if avg_row and avg_row["avg_r"]:
@@ -1019,10 +716,37 @@ def add_review(listing_id):
     if listing["owner_id"]:
         conn.execute(
             "INSERT INTO notifications(user_id,kind,message,is_read,created_at) VALUES(?,?,?,?,?)",
-            (listing["owner_id"], "review", f"New {rating}★ review from {u['name']} on {listing['name']}", 0, now_iso()),
+            (listing["owner_id"], "review", f"New {rating}-star review from {u['name']} on {listing['name']}", 0, now),
         )
     conn.commit()
     return jsonify(ok=True)
+
+
+@app.post("/api/listings/<int:listing_id>/report")
+def report_listing(listing_id):
+    u, err = require_auth()
+    if err:
+        return err
+    d = request.get_json(silent=True) or {}
+    reason = (d.get("reason") or "").strip()
+    details = (d.get("details") or "").strip()
+    if len(reason) < 3:
+        return jsonify(error="Please select or enter a report reason."), 400
+
+    conn = db()
+    listing = conn.execute("SELECT * FROM listings WHERE id=?", (listing_id,)).fetchone()
+    if not listing:
+        return jsonify(error="Listing not found."), 404
+
+    now = now_iso()
+    conn.execute(
+        """INSERT INTO reports(listing_id,reported_user_id,reporter_id,reason,details,status,created_at)
+           VALUES(?,?,?,?,?,'open',?)""",
+        (listing_id, listing["owner_id"], u["id"], reason, details, now),
+    )
+    notify_admins(conn, "report", f"Listing '{listing['name']}' reported for: {reason}")
+    conn.commit()
+    return jsonify(ok=True, message="Report submitted. Our moderation team will review it."), 201
 
 
 # -------------------- PUNE METRO & BUS TRANSIT --------------------
@@ -1068,16 +792,15 @@ def chat():
         return jsonify(
             reply=(
                 "Hi! I'm SettleIn Assistant. I can help you:<br>"
-                "• Find PGs/Flats: <i>'girls PG in Kothrud under 7000'</i><br>"
-                "• Find Mess/Tiffin: <i>'veg mess in Katraj under 3000'</i><br>"
-                "• Plan Metro & Bus routes: <i>'route from Kothrud to Viman Nagar'</i><br>"
-                "• Locate Hospitals, Pharmacies, Laundries & Rentals."
+                "- Find PGs/Flats: <i>'girls PG in Kothrud under 7000'</i><br>"
+                "- Find Mess/Tiffin: <i>'veg mess in Katraj under 3000'</i><br>"
+                "- Plan Metro & Bus routes: <i>'route from Kothrud to Viman Nagar'</i><br>"
+                "- Locate Hospitals, Pharmacies, Laundries & Rentals."
             ),
             items=[],
             routes=[],
         )
 
-    # Check if user is asking for transit directions between two areas
     mentioned_areas = []
     for a in sorted(AREAS, key=len, reverse=True):
         idx = m.find(a.lower())
@@ -1095,15 +818,14 @@ def chat():
         top_routes = res["routes"][:3]
         lines = [f"<b>Best transit from {ordered_areas[0]} to {ordered_areas[1]}:</b>"]
         for r in top_routes:
-            lines.append(f"• <b>{r['mode']}</b> ({r['duration_min']} mins, {r['fare']}): {r['steps'][0]}")
+            lines.append(f"- <b>{r['mode']}</b> ({r['duration_min']} mins, {r['fare']}): {r['steps'][0]}")
         return jsonify(reply="<br>".join(lines), items=[], routes=top_routes)
 
-    # Search database listings
     cat = next((c for c, kws in CATS.items() if any(w in m for w in kws)), None)
     area = ordered_areas[0] if ordered_areas else None
     nums = [int(n) for n in re.findall(r"\d{3,6}", m.replace(",", ""))]
 
-    sql = "SELECT * FROM listings WHERE COALESCE(status,'active')!='hidden'"
+    sql = "SELECT * FROM listings WHERE COALESCE(status,'active')!='hidden' AND COALESCE(moderation_status,'approved')!='removed'"
     args = []
     if cat:
         sql += " AND cat=?"
@@ -1125,11 +847,18 @@ def chat():
         order = " ORDER BY rating DESC LIMIT 5"
 
     if not (cat or area or nums or any(t in m for t in TAGS) or "cheap" in m or "affordable" in m):
-        # Fallback keyword search across name/info/area
         words = [w for w in re.findall(r"[a-z]{3,}", m) if w not in ("find", "best", "near", "pune", "show", "want", "need")]
         if words:
             kw = f"%{words[0]}%"
-            rows = [dict(r) for r in db().execute(sql + " AND (LOWER(name) LIKE ? OR LOWER(info) LIKE ? OR LOWER(area) LIKE ?) ORDER BY rating DESC LIMIT 5", args + [kw, kw, kw]).fetchall()]
+            rows = [
+                dict(r)
+                for r in db()
+                .execute(
+                    sql + " AND (LOWER(name) LIKE ? OR LOWER(info) LIKE ? OR LOWER(area) LIKE ?) ORDER BY rating DESC LIMIT 5",
+                    args + [kw, kw, kw],
+                )
+                .fetchall()
+            ]
             if rows:
                 return jsonify(reply=f"Here are {len(rows)} matching results:", items=rows, routes=[])
         return jsonify(
@@ -1148,7 +877,7 @@ def chat():
 # -------------------- OWNER DASHBOARD APIs --------------------
 @app.get("/api/owner/dashboard")
 def owner_dashboard():
-    u, err = require_auth(role="owner")
+    u, err = require_auth(roles="owner")
     if err:
         return err
     conn = db()
@@ -1159,7 +888,9 @@ def owner_dashboard():
         for r in conn.execute(
             """SELECT l.*,
                       (SELECT COUNT(*) FROM saved s WHERE s.listing_id=l.id) AS fav_count,
-                      (SELECT COUNT(*) FROM enquiries e WHERE e.listing_id=l.id) AS enq_count,
+                      (SELECT COUNT(*) FROM enquiries e
+                       JOIN users bu ON bu.id=e.bachelor_id
+                       WHERE e.listing_id=l.id AND bu.email_verified=1 AND bu.document_status='approved') AS enq_count,
                       (SELECT COUNT(*) FROM reviews r WHERE r.listing_id=l.id) AS rev_count
                FROM listings l WHERE l.owner_id=? ORDER BY l.id DESC""",
             (oid,),
@@ -1169,9 +900,17 @@ def owner_dashboard():
     enqs = [
         dict(r)
         for r in conn.execute(
-            """SELECT e.*, l.name AS property_name, l.cat AS property_cat, l.area AS property_area
-               FROM enquiries e JOIN listings l ON l.id=e.listing_id
-               WHERE l.owner_id=? OR e.owner_id=?
+            """SELECT e.*,
+                      l.name AS property_name, l.cat AS property_cat, l.area AS property_area,
+                      bu.email_verified AS sender_email_verified,
+                      bu.document_status AS sender_document_status
+               FROM enquiries e
+               JOIN listings l ON l.id=e.listing_id
+               JOIN users bu ON bu.id=e.bachelor_id
+               WHERE (l.owner_id=? OR e.owner_id=?)
+                 AND bu.email_verified=1
+                 AND bu.document_status='approved'
+                 AND COALESCE(bu.account_status, 'active')='active'
                ORDER BY e.id DESC""",
             (oid, oid),
         ).fetchall()
@@ -1197,8 +936,10 @@ def owner_dashboard():
     total_views = sum(p.get("views") or 0 for p in props)
     total_favs = sum(p.get("fav_count") or 0 for p in props)
     total_reviews = len(revs)
-    avg_rating = round(sum(r["rating"] for r in revs) / total_reviews, 1) if total_reviews else (
-        round(sum(p.get("rating") or 4.5 for p in props) / len(props), 1) if props else 0
+    avg_rating = (
+        round(sum(r["rating"] for r in revs) / total_reviews, 1)
+        if total_reviews
+        else (round(sum(p.get("rating") or 4.5 for p in props) / len(props), 1) if props else 0)
     )
 
     star_dist = {str(s): 0 for s in range(1, 6)}
@@ -1226,10 +967,17 @@ def owner_dashboard():
 
 @app.post("/api/owner/properties")
 def owner_add_property():
-    u, err = require_auth(role="owner")
+    u, err = require_auth(roles="owner")
     if err:
         return err
-    d = request.get_json(silent=True) or {}
+
+    if request.content_type and "multipart/form-data" in request.content_type:
+        d = request.form
+        image_file = request.files.get("image")
+    else:
+        d = request.get_json(silent=True) or {}
+        image_file = None
+
     cat = (d.get("cat") or "pg").strip().lower()
     if cat not in ("pg", "mess", "travel", "essentials", "places", "services"):
         cat = "pg"
@@ -1242,13 +990,23 @@ def owner_add_property():
     timings = (d.get("timings") or "").strip()
     phone = (d.get("phone") or u["phone"] or "").strip()
     unit = (d.get("unit") or "month").strip()
+    status = (d.get("status") or "active").strip().lower()
+    if status not in ("active", "full", "hidden"):
+        status = "active"
     try:
         price = max(0, int(d.get("price") or 0))
     except (TypeError, ValueError):
         price = 0
 
     if len(name) < 2 or not area:
-        return jsonify(error="Property/service name and Pune area are required"), 400
+        return jsonify(error="Property or service name and Pune area are required."), 400
+
+    image_url = (d.get("image_url") or "").strip()
+    if image_file and image_file.filename:
+        stored_url, img_err = verify_and_store_listing_image(image_file, u["id"])
+        if img_err:
+            return jsonify(error=img_err), 400
+        image_url = stored_url
 
     lat, lng = resolve_coords(area, d.get("lat"), d.get("lng"))
     full_info = info or f"{name} in {area}"
@@ -1258,77 +1016,117 @@ def owner_add_property():
         full_info = f"{full_info} | {amenities}"
 
     conn = db()
+    now = now_iso()
     cur = conn.execute(
-        """INSERT INTO listings(cat,name,area,price,unit,rating,info,lat,lng,owner_id,address,phone,amenities,sharing_type,timings,status,views,created_at)
-           VALUES(?,?,?,?,?,4.5,?,?,?,?,?,?,?,?,?,'active',1,?)""",
-        (cat, name, area, price, unit, full_info, lat, lng, u["id"], address, phone, amenities, sharing_type, timings, now_iso()),
+        """INSERT INTO listings(cat,name,area,price,unit,rating,info,lat,lng,owner_id,address,phone,amenities,sharing_type,timings,image_url,status,moderation_status,views,created_at,updated_at)
+           VALUES(?,?,?,?,?,4.5,?,?,?,?,?,?,?,?,?,?,?,'approved',1,?,?)""",
+        (cat, name, area, price, unit, full_info, lat, lng, u["id"], address, phone, amenities, sharing_type, timings, image_url, status, now, now),
     )
     conn.execute(
         "INSERT INTO notifications(user_id,kind,message,is_read,created_at) VALUES(?,?,?,?,?)",
-        (u["id"], "approval", f"Listing '{name}' ({cat.upper()}) is now live for bachelors!", 0, now_iso()),
+        (u["id"], "approval", f"Listing '{name}' ({cat.upper()}) is now live for users!", 0, now),
     )
     conn.commit()
-    return jsonify(ok=True, id=cur.lastrowid)
+    return jsonify(ok=True, id=cur.lastrowid, image_url=image_url), 201
 
 
 @app.put("/api/owner/properties/<int:prop_id>")
 def owner_update_property(prop_id):
-    u, err = require_auth(role="owner")
+    u, err = require_auth(roles="owner")
     if err:
         return err
-    d = request.get_json(silent=True) or {}
+
     conn = db()
     prop = conn.execute("SELECT * FROM listings WHERE id=? AND owner_id=?", (prop_id, u["id"])).fetchone()
     if not prop:
-        return jsonify(error="Property not found"), 404
+        return jsonify(error="Property not found or access denied."), 404
+
+    if request.content_type and "multipart/form-data" in request.content_type:
+        d = request.form
+        image_file = request.files.get("image")
+    else:
+        d = request.get_json(silent=True) or {}
+        image_file = None
 
     name = (d.get("name") or prop["name"]).strip()
     area = (d.get("area") or prop["area"]).strip()
     cat = (d.get("cat") or prop["cat"]).strip().lower()
     address = (d.get("address") if d.get("address") is not None else prop["address"]).strip()
+    phone = (d.get("phone") if d.get("phone") is not None else (prop["phone"] or "")).strip()
+    unit = (d.get("unit") or prop["unit"] or "month").strip()
     info = (d.get("info") if d.get("info") is not None else prop["info"]).strip()
     amenities = (d.get("amenities") if d.get("amenities") is not None else prop["amenities"]).strip()
     sharing_type = (d.get("sharing_type") if d.get("sharing_type") is not None else prop["sharing_type"]).strip()
     timings = (d.get("timings") if d.get("timings") is not None else prop["timings"]).strip()
     status = (d.get("status") or prop["status"] or "active").strip().lower()
+    if status not in ("active", "full", "hidden"):
+        status = prop["status"] or "active"
     try:
-        price = int(d["price"]) if "price" in d else prop["price"]
+        price = max(0, int(d["price"])) if "price" in d and d["price"] != "" else prop["price"]
     except (TypeError, ValueError):
         price = prop["price"]
     lat, lng = resolve_coords(area, d.get("lat") or prop["lat"], d.get("lng") or prop["lng"])
 
+    image_url = prop["image_url"] or ""
+    if "image_url" in d and d.get("image_url") is not None:
+        image_url = (d.get("image_url") or "").strip()
+    if image_file and image_file.filename:
+        stored_url, img_err = verify_and_store_listing_image(image_file, u["id"])
+        if img_err:
+            return jsonify(error=img_err), 400
+        image_url = stored_url
+
     conn.execute(
-        """UPDATE listings SET cat=?,name=?,area=?,price=?,info=?,lat=?,lng=?,address=?,amenities=?,sharing_type=?,timings=?,status=?
+        """UPDATE listings
+           SET cat=?,name=?,area=?,price=?,unit=?,phone=?,info=?,lat=?,lng=?,address=?,amenities=?,sharing_type=?,timings=?,image_url=?,status=?,updated_at=?
            WHERE id=? AND owner_id=?""",
-        (cat, name, area, price, info, lat, lng, address, amenities, sharing_type, timings, status, prop_id, u["id"]),
+        (cat, name, area, price, unit, phone, info, lat, lng, address, amenities, sharing_type, timings, image_url, status, now_iso(), prop_id, u["id"]),
     )
     conn.commit()
-    return jsonify(ok=True)
+    return jsonify(ok=True, image_url=image_url)
+
+
+@app.post("/api/owner/properties/<int:prop_id>/image")
+def owner_upload_property_image(prop_id):
+    u, err = require_auth(roles="owner")
+    if err:
+        return err
+    conn = db()
+    prop = conn.execute("SELECT * FROM listings WHERE id=? AND owner_id=?", (prop_id, u["id"])).fetchone()
+    if not prop:
+        return jsonify(error="Property not found or access denied."), 404
+    fobj = request.files.get("image")
+    stored_url, img_err = verify_and_store_listing_image(fobj, u["id"])
+    if img_err:
+        return jsonify(error=img_err), 400
+    conn.execute("UPDATE listings SET image_url=?, updated_at=? WHERE id=? AND owner_id=?", (stored_url, now_iso(), prop_id, u["id"]))
+    conn.commit()
+    return jsonify(ok=True, image_url=stored_url)
 
 
 @app.delete("/api/owner/properties/<int:prop_id>")
 def owner_delete_property(prop_id):
-    u, err = require_auth(role="owner")
+    u, err = require_auth(roles="owner")
     if err:
         return err
     conn = db()
     deleted = conn.execute("DELETE FROM listings WHERE id=? AND owner_id=?", (prop_id, u["id"])).rowcount
     if not deleted:
-        return jsonify(error="Property not found"), 404
+        return jsonify(error="Property not found or access denied."), 404
     conn.commit()
     return jsonify(ok=True)
 
 
 @app.post("/api/owner/enquiries/<int:enq_id>/reply")
 def owner_reply_enquiry(enq_id):
-    u, err = require_auth(role="owner")
+    u, err = require_auth(roles="owner")
     if err:
         return err
     d = request.get_json(silent=True) or {}
     reply_text = (d.get("reply") or "").strip()
     status = (d.get("status") or "Replied").strip()
     if not reply_text:
-        return jsonify(error="Please enter a reply message"), 400
+        return jsonify(error="Please enter a reply message."), 400
 
     conn = db()
     enq = conn.execute(
@@ -1337,7 +1135,7 @@ def owner_reply_enquiry(enq_id):
         (enq_id, u["id"], u["id"]),
     ).fetchone()
     if not enq:
-        return jsonify(error="Enquiry not found"), 404
+        return jsonify(error="Enquiry not found or access denied."), 404
 
     conn.execute(
         "UPDATE enquiries SET owner_reply=?, status=?, replied_at=? WHERE id=?",
@@ -1354,7 +1152,7 @@ def owner_reply_enquiry(enq_id):
 
 @app.post("/api/owner/notifications/read")
 def owner_read_notifications():
-    u, err = require_auth(role="owner")
+    u, err = require_auth(roles="owner")
     if err:
         return err
     conn = db()
@@ -1363,41 +1161,9 @@ def owner_read_notifications():
     return jsonify(ok=True)
 
 
-@app.post("/api/owner/documents")
-def owner_upload_document():
-    u, err = require_auth(role="owner")
-    if err:
-        return err
-    fobj = request.files.get("file")
-    label = (request.form.get("doc_label") or "Additional Property Document").strip()
-    meta, doc_err = verify_and_store_document(fobj, u["id"], "extra", label)
-    if doc_err:
-        return jsonify(error=doc_err), 400
-    conn = db()
-    conn.execute(
-        """INSERT INTO documents(user_id,doc_type,doc_label,original_filename,stored_path,mime_type,file_size,sha256,status,verification_note,uploaded_at)
-           VALUES(?,?,?,?,?,?,?,?,?,?,?)""",
-        (
-            u["id"],
-            meta["doc_type"],
-            meta["doc_label"],
-            meta["original_filename"],
-            meta["stored_path"],
-            meta["mime_type"],
-            meta["file_size"],
-            meta["sha256"],
-            meta["status"],
-            meta["verification_note"],
-            meta["uploaded_at"],
-        ),
-    )
-    conn.commit()
-    return jsonify(ok=True, document=meta)
-
-
 @app.put("/api/owner/profile")
 def owner_update_profile():
-    u, err = require_auth(role="owner")
+    u, err = require_auth(roles="owner")
     if err:
         return err
     d = request.get_json(silent=True) or {}
@@ -1405,14 +1171,356 @@ def owner_update_profile():
     phone = (d.get("phone") if d.get("phone") is not None else u["phone"]).strip()
     shop_name = (d.get("shop_name") if d.get("shop_name") is not None else u["shop_name"]).strip()
     address = (d.get("address") if d.get("address") is not None else u["address"]).strip()
+    if len(name) < 2:
+        return jsonify(error="Name must be at least 2 characters."), 400
     conn = db()
     conn.execute(
-        "UPDATE users SET name=?, phone=?, shop_name=?, address=? WHERE id=?",
-        (name, phone, shop_name, address, u["id"]),
+        "UPDATE users SET name=?, phone=?, shop_name=?, address=?, updated_at=? WHERE id=?",
+        (name, phone, shop_name, address, now_iso(), u["id"]),
     )
     session["name"] = name
     conn.commit()
     return jsonify(ok=True)
+
+
+# -------------------- ADMIN DASHBOARD APIs --------------------
+@app.get("/api/admin/dashboard")
+def admin_dashboard():
+    u, err = require_auth(roles="admin")
+    if err:
+        return err
+    conn = db()
+    stats = {
+        "total_users": conn.execute("SELECT COUNT(*) FROM users WHERE role='user'").fetchone()[0],
+        "total_owners": conn.execute("SELECT COUNT(*) FROM users WHERE role='owner'").fetchone()[0],
+        "pending_verifications": conn.execute("SELECT COUNT(*) FROM users WHERE document_status='pending_review'").fetchone()[0],
+        "approved_users": conn.execute("SELECT COUNT(*) FROM users WHERE document_status='approved' AND role IN ('user','owner')").fetchone()[0],
+        "total_listings": conn.execute("SELECT COUNT(*) FROM listings").fetchone()[0],
+        "active_listings": conn.execute("SELECT COUNT(*) FROM listings WHERE COALESCE(status,'active')='active' AND COALESCE(moderation_status,'approved')='approved'").fetchone()[0],
+        "open_reports": conn.execute("SELECT COUNT(*) FROM reports WHERE status='open'").fetchone()[0],
+        "total_enquiries": conn.execute("SELECT COUNT(*) FROM enquiries").fetchone()[0],
+    }
+    notes = [
+        dict(r)
+        for r in conn.execute("SELECT * FROM notifications WHERE user_id=? ORDER BY id DESC LIMIT 15", (u["id"],)).fetchall()
+    ]
+    return jsonify(admin=user_payload(u, conn), stats=stats, notifications=notes)
+
+
+@app.get("/api/admin/users")
+def admin_list_users():
+    _, err = require_auth(roles="admin")
+    if err:
+        return err
+    conn = db()
+    role_filter = (request.args.get("role") or "").strip().lower()
+    doc_filter = (request.args.get("document_status") or "").strip().lower()
+    acc_filter = (request.args.get("account_status") or "").strip().lower()
+    q = (request.args.get("q") or "").strip()
+
+    sql = """
+        SELECT id, name, email, role, phone, age, gender, id_type,
+               email_verified, document_status, rejection_reason,
+               doc_submitted_at, doc_reviewed_at, account_status,
+               shop_name, address, created_at
+        FROM users WHERE 1=1
+    """
+    args = []
+    if role_filter and role_filter != "all":
+        sql += " AND role=?"
+        args.append(role_filter)
+    if doc_filter and doc_filter != "all":
+        sql += " AND document_status=?"
+        args.append(doc_filter)
+    if acc_filter and acc_filter != "all":
+        sql += " AND account_status=?"
+        args.append(acc_filter)
+    if q:
+        like = f"%{q}%"
+        sql += " AND (name LIKE ? OR email LIKE ? OR phone LIKE ? OR shop_name LIKE ?)"
+        args.extend([like, like, like, like])
+    sql += " ORDER BY id DESC"
+
+    users = [dict(r) for r in conn.execute(sql, args).fetchall()]
+    for usr in users:
+        usr["email_verified"] = bool(usr["email_verified"])
+    return jsonify(users)
+
+
+@app.put("/api/admin/users/<int:user_id>/status")
+def admin_update_user_status(user_id):
+    admin_u, err = require_auth(roles="admin")
+    if err:
+        return err
+    d = request.get_json(silent=True) or {}
+    new_status = (d.get("account_status") or "").strip().lower()
+    if new_status not in ("active", "suspended"):
+        return jsonify(error="Invalid account status."), 400
+    if user_id == admin_u["id"]:
+        return jsonify(error="You cannot change your own admin account status."), 400
+
+    conn = db()
+    target = conn.execute("SELECT * FROM users WHERE id=?", (user_id,)).fetchone()
+    if not target:
+        return jsonify(error="User not found."), 404
+    if target["role"] == "admin":
+        return jsonify(error="Cannot modify another admin account status here."), 403
+
+    conn.execute("UPDATE users SET account_status=?, updated_at=? WHERE id=?", (new_status, now_iso(), user_id))
+    conn.commit()
+    return jsonify(ok=True, account_status=new_status)
+
+
+@app.get("/api/admin/verifications")
+def admin_list_verifications():
+    _, err = require_auth(roles="admin")
+    if err:
+        return err
+    conn = db()
+    status_filter = (request.args.get("status") or "").strip().lower()
+    sql = """
+        SELECT id, name, email, role, phone, age, gender, id_type,
+               email_verified, document_status, rejection_reason,
+               doc_submitted_at, doc_reviewed_at, account_status,
+               shop_name, address, created_at
+        FROM users
+        WHERE role IN ('user', 'owner')
+    """
+    args = []
+    if status_filter and status_filter != "all":
+        sql += " AND document_status=?"
+        args.append(status_filter)
+    sql += """
+        ORDER BY CASE document_status
+            WHEN 'pending_review' THEN 1
+            WHEN 'rejected' THEN 2
+            WHEN 'not_submitted' THEN 3
+            WHEN 'approved' THEN 4
+            ELSE 5
+        END, id DESC
+    """
+    users = [dict(r) for r in conn.execute(sql, args).fetchall()]
+    for usr in users:
+        usr["email_verified"] = bool(usr["email_verified"])
+        usr["documents"] = [
+            dict(doc)
+            for doc in conn.execute(
+                "SELECT id,doc_type,doc_label,original_filename,mime_type,file_size,status,verification_note,rejection_reason,uploaded_at,reviewed_at FROM documents WHERE user_id=? ORDER BY id DESC",
+                (usr["id"],),
+            ).fetchall()
+        ]
+    return jsonify(users)
+
+
+@app.post("/api/admin/verifications/<int:user_id>/approve")
+def admin_approve_verification(user_id):
+    admin_u, err = require_auth(roles="admin")
+    if err:
+        return err
+    conn = db()
+    target = conn.execute("SELECT * FROM users WHERE id=?", (user_id,)).fetchone()
+    if not target:
+        return jsonify(error="User not found."), 404
+    has_doc = conn.execute("SELECT 1 FROM documents WHERE user_id=? LIMIT 1", (user_id,)).fetchone()
+    if not has_doc:
+        return jsonify(error="Cannot approve verification before user uploads identity documents."), 400
+
+    now = now_iso()
+    conn.execute(
+        """UPDATE users
+           SET document_status='approved', verification_status='verified',
+               rejection_reason='', doc_reviewed_at=?, doc_reviewed_by=?, updated_at=?
+           WHERE id=?""",
+        (now, admin_u["id"], now, user_id),
+    )
+    conn.execute(
+        """UPDATE documents
+           SET status='approved', rejection_reason='', reviewed_by=?, reviewed_at=?
+           WHERE user_id=? AND status='pending_review'""",
+        (admin_u["id"], now, user_id),
+    )
+    conn.execute(
+        "INSERT INTO notifications(user_id,kind,message,is_read,created_at) VALUES(?,?,?,?,?)",
+        (user_id, "approval", "Your identity documents have been approved by SettleIn Admin. You can now send direct enquiries.", 0, now),
+    )
+    conn.commit()
+    return jsonify(ok=True, message=f"Verification approved for {target['name']}.")
+
+
+@app.post("/api/admin/verifications/<int:user_id>/reject")
+def admin_reject_verification(user_id):
+    admin_u, err = require_auth(roles="admin")
+    if err:
+        return err
+    d = request.get_json(silent=True) or {}
+    reason = (d.get("reason") or "").strip()
+    if len(reason) < 4:
+        return jsonify(error="Please provide a clear rejection reason (at least 4 characters)."), 400
+
+    conn = db()
+    target = conn.execute("SELECT * FROM users WHERE id=?", (user_id,)).fetchone()
+    if not target:
+        return jsonify(error="User not found."), 404
+
+    now = now_iso()
+    conn.execute(
+        """UPDATE users
+           SET document_status='rejected', verification_status='rejected',
+               rejection_reason=?, doc_reviewed_at=?, doc_reviewed_by=?, updated_at=?
+           WHERE id=?""",
+        (reason, now, admin_u["id"], now, user_id),
+    )
+    conn.execute(
+        """UPDATE documents
+           SET status='rejected', rejection_reason=?, reviewed_by=?, reviewed_at=?
+           WHERE user_id=? AND status='pending_review'""",
+        (reason, admin_u["id"], now, user_id),
+    )
+    conn.execute(
+        "INSERT INTO notifications(user_id,kind,message,is_read,created_at) VALUES(?,?,?,?,?)",
+        (user_id, "warning", f"Document verification rejected: {reason}. Please resubmit a valid document on your Profile page.", 0, now),
+    )
+    conn.commit()
+    return jsonify(ok=True, message=f"Verification rejected for {target['name']}.")
+
+
+@app.get("/api/admin/listings")
+def admin_list_listings():
+    _, err = require_auth(roles="admin")
+    if err:
+        return err
+    conn = db()
+    cat = (request.args.get("cat") or "").strip().lower()
+    mod = (request.args.get("moderation_status") or "").strip().lower()
+    q = (request.args.get("q") or "").strip()
+
+    sql = """
+        SELECT l.*,
+               COALESCE(u.name, 'SettleIn Guide') AS owner_name,
+               COALESCE(u.email, '') AS owner_email,
+               (SELECT COUNT(*) FROM reports rp WHERE rp.listing_id=l.id AND rp.status='open') AS open_reports,
+               (SELECT COUNT(*) FROM enquiries e WHERE e.listing_id=l.id) AS enq_count
+        FROM listings l
+        LEFT JOIN users u ON u.id=l.owner_id
+        WHERE 1=1
+    """
+    args = []
+    if cat and cat != "all":
+        sql += " AND l.cat=?"
+        args.append(cat)
+    if mod and mod != "all":
+        sql += " AND COALESCE(l.moderation_status,'approved')=?"
+        args.append(mod)
+    if q:
+        like = f"%{q}%"
+        sql += " AND (l.name LIKE ? OR l.area LIKE ? OR COALESCE(u.name,'') LIKE ?)"
+        args.extend([like, like, like])
+    sql += " ORDER BY open_reports DESC, l.id DESC"
+    return jsonify([dict(r) for r in conn.execute(sql, args).fetchall()])
+
+
+@app.put("/api/admin/listings/<int:listing_id>/moderation")
+def admin_moderate_listing(listing_id):
+    _, err = require_auth(roles="admin")
+    if err:
+        return err
+    d = request.get_json(silent=True) or {}
+    conn = db()
+    listing = conn.execute("SELECT * FROM listings WHERE id=?", (listing_id,)).fetchone()
+    if not listing:
+        return jsonify(error="Listing not found."), 404
+
+    status = (d.get("status") or listing["status"] or "active").strip().lower()
+    mod_status = (d.get("moderation_status") or listing["moderation_status"] or "approved").strip().lower()
+    if status not in ("active", "full", "hidden"):
+        return jsonify(error="Invalid listing status."), 400
+    if mod_status not in ("approved", "flagged", "removed"):
+        return jsonify(error="Invalid moderation status."), 400
+
+    conn.execute(
+        "UPDATE listings SET status=?, moderation_status=?, updated_at=? WHERE id=?",
+        (status, mod_status, now_iso(), listing_id),
+    )
+    if listing["owner_id"] and mod_status == "removed":
+        conn.execute(
+            "INSERT INTO notifications(user_id,kind,message,is_read,created_at) VALUES(?,?,?,?,?)",
+            (listing["owner_id"], "warning", f"Your listing '{listing['name']}' was removed by moderation.", 0, now_iso()),
+        )
+    conn.commit()
+    return jsonify(ok=True)
+
+
+@app.delete("/api/admin/listings/<int:listing_id>")
+def admin_delete_listing(listing_id):
+    _, err = require_auth(roles="admin")
+    if err:
+        return err
+    conn = db()
+    deleted = conn.execute("DELETE FROM listings WHERE id=?", (listing_id,)).rowcount
+    if not deleted:
+        return jsonify(error="Listing not found."), 404
+    conn.commit()
+    return jsonify(ok=True)
+
+
+@app.get("/api/admin/reports")
+def admin_list_reports():
+    _, err = require_auth(roles="admin")
+    if err:
+        return err
+    status_filter = (request.args.get("status") or "").strip().lower()
+    sql = """
+        SELECT rp.*,
+               l.name AS listing_name, l.cat AS listing_cat, l.area AS listing_area,
+               l.status AS listing_status, l.moderation_status AS listing_moderation_status,
+               rep.name AS reporter_name, rep.email AS reporter_email,
+               own.name AS owner_name, own.email AS owner_email, own.account_status AS owner_account_status
+        FROM reports rp
+        LEFT JOIN listings l ON l.id = rp.listing_id
+        LEFT JOIN users rep ON rep.id = rp.reporter_id
+        LEFT JOIN users own ON own.id = rp.reported_user_id
+        WHERE 1=1
+    """
+    args = []
+    if status_filter and status_filter != "all":
+        sql += " AND rp.status=?"
+        args.append(status_filter)
+    sql += " ORDER BY CASE rp.status WHEN 'open' THEN 1 ELSE 2 END, rp.id DESC"
+    return jsonify([dict(r) for r in db().execute(sql, args).fetchall()])
+
+
+@app.post("/api/admin/reports/<int:report_id>/resolve")
+def admin_resolve_report(report_id):
+    admin_u, err = require_auth(roles="admin")
+    if err:
+        return err
+    d = request.get_json(silent=True) or {}
+    action = (d.get("action") or "dismiss").strip().lower()
+    admin_note = (d.get("admin_note") or "").strip()
+
+    conn = db()
+    rp = conn.execute("SELECT * FROM reports WHERE id=?", (report_id,)).fetchone()
+    if not rp:
+        return jsonify(error="Report not found."), 404
+
+    now = now_iso()
+    new_report_status = "dismissed" if action == "dismiss" else "resolved"
+
+    if action == "hide_listing" and rp["listing_id"]:
+        conn.execute("UPDATE listings SET status='hidden', moderation_status='flagged', updated_at=? WHERE id=?", (now, rp["listing_id"]))
+    elif action == "remove_listing" and rp["listing_id"]:
+        conn.execute("UPDATE listings SET status='hidden', moderation_status='removed', updated_at=? WHERE id=?", (now, rp["listing_id"]))
+    elif action == "suspend_owner" and rp["reported_user_id"]:
+        conn.execute("UPDATE users SET account_status='suspended', updated_at=? WHERE id=? AND role!='admin'", (now, rp["reported_user_id"]))
+        if rp["listing_id"]:
+            conn.execute("UPDATE listings SET status='hidden', moderation_status='removed', updated_at=? WHERE id=?", (now, rp["listing_id"]))
+
+    conn.execute(
+        "UPDATE reports SET status=?, admin_note=?, resolved_by=?, resolved_at=? WHERE id=?",
+        (new_report_status, admin_note, admin_u["id"], now, report_id),
+    )
+    conn.commit()
+    return jsonify(ok=True, status=new_report_status)
 
 
 init_db()

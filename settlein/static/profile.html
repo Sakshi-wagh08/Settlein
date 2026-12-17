@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>SettleIn - Profile &amp; Verification</title>
+  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@700&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body data-cat="profile">
+<aside class="side">
+  <div class="logo"><img src="images/logo.png" alt="SettleIn"><b>SettleIn</b><small>Find Your Place. Start Your Journey.</small></div>
+  <nav>
+    <a href="home.html"><i data-lucide="home" data-size="16"></i><span>Home</span></a>
+    <a href="pg.html"><i data-lucide="building-2" data-size="16"></i><span>PG &amp; Flats</span></a>
+    <a href="mess.html"><i data-lucide="utensils" data-size="16"></i><span>Mess &amp; Food</span></a>
+    <a href="travel.html"><i data-lucide="train-front" data-size="16"></i><span>Travel &amp; Transport</span></a>
+    <a href="essentials.html"><i data-lucide="shopping-bag" data-size="16"></i><span>Essentials</span></a>
+    <a href="places.html"><i data-lucide="map-pin" data-size="16"></i><span>Nearby Places</span></a>
+    <a href="services.html"><i data-lucide="wrench" data-size="16"></i><span>Services</span></a>
+    <hr>
+    <a href="saved.html"><i data-lucide="bookmark" data-size="16"></i><span>Saved</span></a>
+    <a href="profile.html" class="on"><i data-lucide="user-check" data-size="16"></i><span>Profile &amp; Verification</span></a>
+  </nav>
+  <img class="sky" src="images/skyline.svg" alt="">
+</aside>
+
+<main>
+  <div class="top">
+    <div class="page-crumb">
+      <i data-lucide="shield-check" data-size="18"></i>
+      <span>Account Profile &amp; Identity Verification</span>
+    </div>
+    <div class="user">
+      <div id="av"></div>
+      <span id="hi"></span>
+      <a href="#" id="logout"><i data-lucide="log-out" data-size="14"></i> Logout</a>
+    </div>
+  </div>
+
+  <div class="profile-head">
+    <div>
+      <h1>My Profile &amp; Verification</h1>
+      <p class="sub">Manage your account details, email verification status, and identity documents required for direct owner enquiries.</p>
+    </div>
+    <div id="overallBadgeWrap"></div>
+  </div>
+
+  <!-- Verification Readiness Banner -->
+  <section class="panel verify-progress-card">
+    <div class="vp-head">
+      <div>
+        <h3><i data-lucide="shield-check" data-size="18"></i> Verification Checklist for Direct Enquiries</h3>
+        <p id="vpSummaryText">Loading verification status...</p>
+      </div>
+      <a href="pg.html" class="si-btn outline"><i data-lucide="search" data-size="15"></i> Browse Listings</a>
+    </div>
+    <div class="vp-steps" id="vpSteps"></div>
+  </section>
+
+  <div class="profile-grid">
+    <!-- Personal Information -->
+    <section class="panel">
+      <div class="card-section-head">
+        <h3><i data-lucide="user" data-size="18"></i> Personal Information</h3>
+        <span class="role-tag" id="profRoleTag">User</span>
+      </div>
+
+      <div class="email-status-row">
+        <div>
+          <small>Registered Email</small>
+          <strong id="profEmailText">-</strong>
+        </div>
+        <span id="emailVerifiedPill" class="status-pill"></span>
+      </div>
+
+      <form id="profileForm" class="si-form">
+        <label>Full Name
+          <input type="text" id="profName" required minlength="2">
+        </label>
+        <div class="grid-2-sm">
+          <label>Phone Number
+            <input type="tel" id="profPhone" placeholder="e.g. 9876543210" maxlength="15">
+          </label>
+          <label>Age
+            <input type="number" id="profAge" min="16" max="100" placeholder="e.g. 21">
+          </label>
+        </div>
+        <div class="grid-2-sm">
+          <label>Gender
+            <select id="profGender">
+              <option value="">Prefer not to say</option>
+              <option value="Male">Male</option>
+              <option value="Female">Female</option>
+              <option value="Other">Other</option>
+            </select>
+          </label>
+          <label>City / Current Address
+            <input type="text" id="profAddress" placeholder="e.g. Kothrud, Pune">
+          </label>
+        </div>
+        <button type="submit" class="si-btn" id="saveProfBtn">
+          <i data-lucide="check" data-size="16"></i> Save Profile Changes
+        </button>
+      </form>
+    </section>
+
+    <!-- Document Verification -->
+    <section class="panel" id="verification">
+      <div class="card-section-head">
+        <h3><i data-lucide="file-text" data-size="18"></i> Document Verification</h3>
+        <span id="docStatusPill" class="status-pill"></span>
+      </div>
+
+      <div id="docStatusBanner" class="doc-banner"></div>
+
+      <div id="rejectionBox" class="rejection-box hidden">
+        <i data-lucide="alert-triangle" data-size="18"></i>
+        <div>
+          <strong>Rejection Reason</strong>
+          <p id="rejectionReasonText"></p>
+        </div>
+      </div>
+
+      <!-- Upload / Resubmit Form -->
+      <form id="docUploadForm" class="si-form hidden">
+        <label>Select Identity Document Type
+          <select id="docTypeSelect" required></select>
+        </label>
+
+        <label class="dropzone" id="docDropzone">
+          <input type="file" id="docFileInput" accept=".jpg,.jpeg,.png,.pdf" hidden>
+          <span class="dz-ico"><i data-lucide="upload" data-size="24"></i></span>
+          <strong id="docFileTitle">Click to choose or drag and drop document</strong>
+          <small>Supported formats: JPG, PNG, PDF (max 5 MB). Verified securely on server.</small>
+        </label>
+
+        <button type="submit" class="si-btn" id="docSubmitBtn">
+          <i data-lucide="upload" data-size="16"></i> Submit Document for Review
+        </button>
+      </form>
+
+      <div id="docLockedNotice" class="locked-notice hidden"></div>
+
+      <div class="doc-history">
+        <h4>Submitted Documents</h4>
+        <div id="docHistoryList" class="doc-list"></div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Notifications -->
+  <section class="panel">
+    <div class="card-section-head">
+      <h3><i data-lucide="bell" data-size="18"></i> Verification &amp; Enquiry Updates</h3>
+    </div>
+    <div id="profileNotifications" class="note-list"></div>
+  </section>
+</main>
+
+<script src="js/icons.js"></script>
+<script src="js/osm.js"></script>
+<script src="js/app.js"></script>
+<script src="js/profile.js"></script>
+<script src="js/chat.js"></script>
+</body>
+</html>

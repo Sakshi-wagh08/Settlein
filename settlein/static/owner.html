@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>SettleIn – Owner Dashboard</title>
+  <title>SettleIn - Owner Dashboard</title>
   <link rel="stylesheet" href="style1.css">
 </head>
 <body>
@@ -12,29 +12,34 @@
   <!-- ============ SIDEBAR ============ -->
   <aside class="sidebar">
     <div class="logo">
-      <div class="logo-row"><span class="logo-icon">🏠</span><span class="logo-text">SettleIn</span></div>
+      <div class="logo-row">
+        <i data-lucide="building-2" data-size="26"></i>
+        <span class="logo-text">SettleIn</span>
+      </div>
       <small>Owner &amp; Provider Portal</small>
     </div>
 
     <nav class="menu" id="ownerMenu">
-      <a href="#dashboard" data-view="dashboard" class="active"><span>🏠</span> Dashboard</a>
-      <a href="#properties" data-view="properties"><span>🏢</span> My Properties &amp; Mess</a>
-      <a href="#add" data-action="openAdd"><span>➕</span> Add PG / Mess</a>
-      <a href="#enquiries" data-view="enquiries"><span>✉️</span> Enquiries <b class="badge" id="navEnqBadge">0</b></a>
-      <a href="#reviews" data-view="reviews"><span>⭐</span> Reviews &amp; Ratings</a>
-      <a href="#notifications" data-view="notifications"><span>🔔</span> Notifications <b class="badge" id="navNoteBadge">0</b></a>
-      <a href="#documents" data-view="documents"><span>📄</span> My Documents</a>
-      <a href="#profile" data-view="profile"><span>⚙️</span> Profile &amp; Settings</a>
-      <a href="home.html"><span>🗺️</span> Explorer View</a>
+      <a href="#dashboard" data-view="dashboard" class="active"><i data-lucide="layout-dashboard" data-size="16"></i><span>Dashboard</span></a>
+      <a href="#properties" data-view="properties"><i data-lucide="building" data-size="16"></i><span>My Properties &amp; Mess</span></a>
+      <a href="#add" data-action="openAdd"><i data-lucide="plus" data-size="16"></i><span>Add PG / Mess</span></a>
+      <a href="#enquiries" data-view="enquiries"><i data-lucide="mail" data-size="16"></i><span>Enquiries</span><b class="badge" id="navEnqBadge">0</b></a>
+      <a href="#reviews" data-view="reviews"><i data-lucide="star" data-size="16"></i><span>Reviews &amp; Ratings</span></a>
+      <a href="#notifications" data-view="notifications"><i data-lucide="bell" data-size="16"></i><span>Notifications</span><b class="badge" id="navNoteBadge">0</b></a>
+      <a href="#documents" data-view="documents"><i data-lucide="file-text" data-size="16"></i><span>Verification &amp; Docs</span></a>
+      <a href="#profile" data-view="profile"><i data-lucide="settings" data-size="16"></i><span>Profile &amp; Settings</span></a>
+      <a href="home.html"><i data-lucide="map" data-size="16"></i><span>Explorer View</span></a>
     </nav>
 
     <div class="grow-card">
-      <div class="skyline">🏙️</div>
-      <p>Grow Your Business<br>with SettleIn!</p>
-      <button type="button" class="btn btn-primary btn-sm" onclick="openPropertyModal()">Add Another Property →</button>
+      <div class="skyline-ico"><i data-lucide="building-2" data-size="34"></i></div>
+      <p>Grow Your Business<br>with SettleIn</p>
+      <button type="button" class="btn btn-primary btn-sm" onclick="openPropertyModal()">
+        <i data-lucide="plus" data-size="14"></i> Add Property
+      </button>
     </div>
 
-    <a href="#" id="ownerLogout" class="logout">↪ Logout</a>
+    <a href="#" id="ownerLogout" class="logout"><i data-lucide="log-out" data-size="16"></i><span>Logout</span></a>
   </aside>
 
   <!-- ============ MAIN ============ -->
@@ -42,68 +47,78 @@
 
     <!-- top bar -->
     <header class="topbar">
-      <div class="search">🔍 <input type="text" id="ownerSearch" placeholder="Search your PGs, mess, enquiries..."></div>
+      <div class="search">
+        <i data-lucide="search" data-size="16"></i>
+        <input type="text" id="ownerSearch" placeholder="Search your PGs, mess, enquiries...">
+      </div>
       <div class="top-right">
-        <div class="bell" style="cursor:pointer" onclick="switchView('notifications')">🔔<i id="topNoteCount">0</i></div>
+        <button type="button" class="bell" aria-label="View notifications" onclick="switchView('notifications')">
+          <i data-lucide="bell" data-size="18"></i>
+          <i id="topNoteCount">0</i>
+        </button>
         <div class="user">
           <div class="avatar" id="ownerAv">O</div>
-          <div><strong id="ownerNameTop">Owner</strong><small id="ownerVerifyBadge">Verified Provider ✓</small></div>
+          <div><strong id="ownerNameTop">Owner</strong><small id="ownerVerifyBadge">Checking...</small></div>
         </div>
       </div>
     </header>
 
     <!-- ======== VIEW: DASHBOARD ======== -->
     <div id="view-dashboard" class="section-view active">
-      <!-- hero -->
       <section class="hero">
         <div class="hero-text">
-          <h1 id="ownerWelcome">Welcome back! 👋</h1>
-          <p id="ownerHeroSub">Manage your PG, Mess &amp; Flat details, answer bachelor enquiries,<br>and grow your business with SettleIn.</p>
+          <h1 id="ownerWelcome">Welcome back!</h1>
+          <p id="ownerHeroSub">Manage your PG, Mess &amp; Flat listings, respond to verified user enquiries,<br>and track your listing performance on SettleIn.</p>
           <div class="hero-btns">
-            <button type="button" class="btn btn-primary" onclick="openPropertyModal('pg')">＋ Add New PG / Flat</button>
-            <button type="button" class="btn btn-outline" onclick="openPropertyModal('mess')">＋ Add Mess / Service</button>
+            <button type="button" class="btn btn-primary" onclick="openPropertyModal('pg')">
+              <i data-lucide="plus" data-size="16"></i> Add New PG / Flat
+            </button>
+            <button type="button" class="btn btn-outline" onclick="openPropertyModal('mess')">
+              <i data-lucide="utensils" data-size="16"></i> Add Mess / Service
+            </button>
           </div>
         </div>
         <div class="hero-art">
           <span class="b b1"></span><span class="b b2"></span><span class="b b3"></span>
-          <div class="hero-building"><div class="sign">🏠 SettleIn</div></div>
+          <div class="hero-building"><div class="sign"><i data-lucide="home" data-size="16"></i> SettleIn</div></div>
         </div>
       </section>
 
-      <!-- stat cards -->
       <section class="stats">
         <div class="stat blue">
-          <div class="stat-icon">🏠</div>
+          <div class="stat-icon"><i data-lucide="building-2" data-size="22"></i></div>
           <div><p>Total Properties / Mess</p><h2 id="stProps">0</h2></div>
           <svg viewBox="0 0 120 40" class="spark"><path d="M0 35 C20 30 30 33 50 25 S80 20 120 5" stroke="#3b82f6" /></svg>
         </div>
         <div class="stat purple">
-          <div class="stat-icon">👁️</div>
+          <div class="stat-icon"><i data-lucide="eye" data-size="22"></i></div>
           <div><p>Total Views</p><h2 id="stViews">0</h2></div>
           <svg viewBox="0 0 120 40" class="spark"><path d="M0 35 C20 32 40 34 60 22 S90 18 120 8" stroke="#8b5cf6" /></svg>
         </div>
         <div class="stat pink">
-          <div class="stat-icon">❤️</div>
-          <div><p>Saved by Bachelors</p><h2 id="stFavs">0</h2></div>
+          <div class="stat-icon"><i data-lucide="heart" data-size="22"></i></div>
+          <div><p>Saved by Users</p><h2 id="stFavs">0</h2></div>
           <svg viewBox="0 0 120 40" class="spark"><path d="M0 34 C25 30 40 30 60 24 S95 16 120 6" stroke="#f43f5e" /></svg>
         </div>
         <div class="stat green">
-          <div class="stat-icon">✉️</div>
-          <div><p>Total Enquiries</p><h2 id="stEnqs">0</h2></div>
+          <div class="stat-icon"><i data-lucide="mail" data-size="22"></i></div>
+          <div><p>Verified Enquiries</p><h2 id="stEnqs">0</h2></div>
           <svg viewBox="0 0 120 40" class="spark"><path d="M0 33 C20 36 40 28 60 24 S95 14 120 8" stroke="#22c55e" /></svg>
         </div>
       </section>
 
-      <!-- properties + performance -->
       <section class="row two">
         <div class="card">
-          <div class="card-head"><h3>🏢 My Properties &amp; Mess</h3><a href="#properties" onclick="switchView('properties');return false">View All →</a></div>
+          <div class="card-head">
+            <h3><i data-lucide="building" data-size="16"></i> My Properties &amp; Mess</h3>
+            <a href="#properties" onclick="switchView('properties');return false">View All <i data-lucide="arrow-right" data-size="14"></i></a>
+          </div>
           <div class="props" id="dashProps"></div>
         </div>
 
         <div class="card">
           <div class="card-head">
-            <h3>📊 Performance Overview</h3>
+            <h3><i data-lucide="bar-chart-3" data-size="16"></i> Performance Overview</h3>
             <div class="range"><span class="on">Live</span></div>
           </div>
           <div class="chart-wrap">
@@ -126,19 +141,24 @@
         </div>
       </section>
 
-      <!-- enquiries / reviews / notifications -->
       <section class="row three">
         <div class="card">
-          <div class="card-head"><h3>👥 Recent Enquiries</h3><a href="#enquiries" onclick="switchView('enquiries');return false">View All →</a></div>
+          <div class="card-head">
+            <h3><i data-lucide="users" data-size="16"></i> Recent Verified Enquiries</h3>
+            <a href="#enquiries" onclick="switchView('enquiries');return false">View All <i data-lucide="arrow-right" data-size="14"></i></a>
+          </div>
           <ul class="enq" id="dashEnqs"></ul>
         </div>
 
         <div class="card">
-          <div class="card-head"><h3>⭐ Customer Reviews</h3><a href="#reviews" onclick="switchView('reviews');return false">View All →</a></div>
+          <div class="card-head">
+            <h3><i data-lucide="star" data-size="16"></i> Customer Reviews</h3>
+            <a href="#reviews" onclick="switchView('reviews');return false">View All <i data-lucide="arrow-right" data-size="14"></i></a>
+          </div>
           <div class="reviews">
             <div class="score">
               <h2 id="dashAvgRating">4.5/5</h2>
-              <div class="stars" id="dashStars">★★★★☆</div>
+              <div class="stars" id="dashStars"></div>
               <small id="dashRevCount">Based on 0 reviews</small>
               <div class="bars" id="dashStarBars"></div>
             </div>
@@ -147,21 +167,26 @@
         </div>
 
         <div class="card">
-          <div class="card-head"><h3>🔔 Notifications</h3><a href="#notifications" onclick="switchView('notifications');return false">View All →</a></div>
+          <div class="card-head">
+            <h3><i data-lucide="bell" data-size="16"></i> Notifications</h3>
+            <a href="#notifications" onclick="switchView('notifications');return false">View All <i data-lucide="arrow-right" data-size="14"></i></a>
+          </div>
           <ul class="notes" id="dashNotes"></ul>
         </div>
       </section>
 
-      <!-- analytics + quick actions -->
       <section class="row bottom">
         <div class="card">
-          <div class="card-head"><h3>📊 Analytics per Property</h3><select id="propAnalyticsSelect"></select></div>
+          <div class="card-head">
+            <h3><i data-lucide="bar-chart-3" data-size="16"></i> Analytics per Property</h3>
+            <select id="propAnalyticsSelect"></select>
+          </div>
           <div class="an-wrap">
             <div class="mini-grid">
-              <div class="mini"><span>👁️</span><div><h4 id="anViews">0</h4><small>Total Views</small></div></div>
-              <div class="mini"><span>❤️</span><div><h4 id="anFavs">0</h4><small>Favorites</small></div></div>
-              <div class="mini"><span>💬</span><div><h4 id="anRevs">0</h4><small>Reviews</small></div></div>
-              <div class="mini"><span>✉️</span><div><h4 id="anEnqs">0</h4><small>Enquiries</small></div></div>
+              <div class="mini"><i data-lucide="eye" data-size="20"></i><div><h4 id="anViews">0</h4><small>Total Views</small></div></div>
+              <div class="mini"><i data-lucide="heart" data-size="20"></i><div><h4 id="anFavs">0</h4><small>Favorites</small></div></div>
+              <div class="mini"><i data-lucide="message-square" data-size="20"></i><div><h4 id="anRevs">0</h4><small>Reviews</small></div></div>
+              <div class="mini"><i data-lucide="mail" data-size="20"></i><div><h4 id="anEnqs">0</h4><small>Enquiries</small></div></div>
             </div>
             <div class="line-box">
               <div class="legend top"><span><i style="background:#2563eb"></i>Views</span><span><i style="background:#8b5cf6"></i>Favorites</span></div>
@@ -176,14 +201,14 @@
         </div>
 
         <div class="card qa">
-          <div class="card-head"><h3>⚡ Quick Actions</h3></div>
+          <div class="card-head"><h3><i data-lucide="sliders-horizontal" data-size="16"></i> Quick Actions</h3></div>
           <div class="qa-grid">
-            <a href="#" class="qa-btn q-blue" onclick="openPropertyModal('pg');return false"><span>🏠</span>Add New PG</a>
-            <a href="#" class="qa-btn q-purple" onclick="openPropertyModal('mess');return false"><span>🍱</span>Add Mess</a>
-            <a href="#" class="qa-btn q-yellow" onclick="switchView('enquiries');return false"><span>✉️</span>View Enquiries</a>
-            <a href="#" class="qa-btn q-blue" onclick="switchView('profile');return false"><span>👤</span>Update Profile</a>
-            <a href="#" class="qa-btn q-purple" onclick="switchView('documents');return false"><span>📁</span>View Documents</a>
-            <a href="home.html" class="qa-btn q-blue"><span>🗺️</span>Open Explorer</a>
+            <a href="#" class="qa-btn q-blue" onclick="openPropertyModal('pg');return false"><i data-lucide="home" data-size="22"></i><span>Add New PG</span></a>
+            <a href="#" class="qa-btn q-purple" onclick="openPropertyModal('mess');return false"><i data-lucide="utensils" data-size="22"></i><span>Add Mess</span></a>
+            <a href="#" class="qa-btn q-yellow" onclick="switchView('enquiries');return false"><i data-lucide="mail" data-size="22"></i><span>View Enquiries</span></a>
+            <a href="#" class="qa-btn q-blue" onclick="switchView('profile');return false"><i data-lucide="user" data-size="22"></i><span>Update Profile</span></a>
+            <a href="#" class="qa-btn q-purple" onclick="switchView('documents');return false"><i data-lucide="file-text" data-size="22"></i><span>Verification</span></a>
+            <a href="home.html" class="qa-btn q-blue"><i data-lucide="map" data-size="22"></i><span>Open Explorer</span></a>
           </div>
         </div>
       </section>
@@ -193,8 +218,10 @@
     <div id="view-properties" class="section-view">
       <div class="card">
         <div class="card-head">
-          <h3>🏢 All My Properties, Mess &amp; Services</h3>
-          <button type="button" class="btn btn-primary" onclick="openPropertyModal()">＋ Add New Listing</button>
+          <h3><i data-lucide="building" data-size="18"></i> All My Properties, Mess &amp; Services</h3>
+          <button type="button" class="btn btn-primary" onclick="openPropertyModal()">
+            <i data-lucide="plus" data-size="15"></i> Add New Listing
+          </button>
         </div>
         <div class="props" id="allPropsGrid"></div>
       </div>
@@ -203,11 +230,11 @@
     <!-- ======== VIEW: ENQUIRIES ======== -->
     <div id="view-enquiries" class="section-view">
       <div class="card">
-        <div class="card-head"><h3>✉️ Bachelor Enquiries &amp; Replies</h3></div>
+        <div class="card-head"><h3><i data-lucide="mail" data-size="18"></i> Verified User Enquiries &amp; Replies</h3></div>
         <div style="overflow:auto">
           <table class="o-table">
             <thead>
-              <tr><th>Student</th><th>Property / Mess</th><th>Message</th><th>Move-in</th><th>Status</th><th>Action</th></tr>
+              <tr><th>Verified User</th><th>Property / Mess</th><th>Message</th><th>Move-in</th><th>Status</th><th>Action</th></tr>
             </thead>
             <tbody id="allEnqTable"></tbody>
           </table>
@@ -218,7 +245,7 @@
     <!-- ======== VIEW: REVIEWS ======== -->
     <div id="view-reviews" class="section-view">
       <div class="card">
-        <div class="card-head"><h3>⭐ Reviews &amp; Ratings</h3></div>
+        <div class="card-head"><h3><i data-lucide="star" data-size="18"></i> Reviews &amp; Ratings</h3></div>
         <div id="allReviewsList"></div>
       </div>
     </div>
@@ -227,31 +254,49 @@
     <div id="view-notifications" class="section-view">
       <div class="card">
         <div class="card-head">
-          <h3>🔔 Notifications</h3>
+          <h3><i data-lucide="bell" data-size="18"></i> Notifications</h3>
           <button type="button" class="btn btn-outline" id="markReadBtn">Mark All as Read</button>
         </div>
         <ul class="notes" id="allNotesList"></ul>
       </div>
     </div>
 
-    <!-- ======== VIEW: DOCUMENTS ======== -->
+    <!-- ======== VIEW: DOCUMENTS & VERIFICATION ======== -->
     <div id="view-documents" class="section-view">
       <div class="card">
-        <div class="card-head"><h3>📄 Verified Registration &amp; Property Documents</h3></div>
+        <div class="card-head">
+          <h3><i data-lucide="shield-check" data-size="18"></i> Owner Verification &amp; Documents</h3>
+          <span id="ownerDocPill" class="badge-muted">Checking...</span>
+        </div>
+        <div id="ownerRejectBanner" class="reject-banner hidden">
+          <i data-lucide="alert-triangle" data-size="18"></i>
+          <div><strong>Rejection Reason:</strong> <span id="ownerRejectReason"></span></div>
+        </div>
         <div id="docsList"></div>
-        <form id="extraDocForm" class="o-form" style="margin-top:16px;max-width:480px">
-          <h4 style="font-size:14px">Upload Additional Document</h4>
-          <label>Document Label<input id="extraDocLabel" placeholder="e.g. Fire NOC / Shop Act Licence" required></label>
+        <form id="extraDocForm" class="o-form" style="margin-top:16px;max-width:500px">
+          <h4 style="font-size:14px">Submit Verification Document</h4>
+          <label>Document Type
+            <select id="ownerDocType" required>
+              <option value="property_proof">Property Ownership / Rental Agreement</option>
+              <option value="pg_registration">PG Registration Certificate</option>
+              <option value="fssai_licence">FSSAI / Mess Licence</option>
+              <option value="aadhaar">Aadhaar Card</option>
+              <option value="pan">PAN Card</option>
+            </select>
+          </label>
           <label>File (JPG, PNG, PDF up to 5 MB)<input type="file" id="extraDocFile" accept=".jpg,.jpeg,.png,.pdf" required></label>
-          <button type="submit" class="btn btn-primary">Verify &amp; Upload Document</button>
+          <button type="submit" class="btn btn-primary" id="ownerDocSubmitBtn">
+            <i data-lucide="upload" data-size="15"></i> Submit for Admin Verification
+          </button>
         </form>
+        <div id="ownerDocLockedMsg" class="hidden" style="margin-top:10px;color:#475569;font-size:13px"></div>
       </div>
     </div>
 
     <!-- ======== VIEW: PROFILE ======== -->
     <div id="view-profile" class="section-view">
       <div class="card">
-        <div class="card-head"><h3>⚙️ Owner Profile &amp; Business Settings</h3></div>
+        <div class="card-head"><h3><i data-lucide="settings" data-size="18"></i> Owner Profile &amp; Business Settings</h3></div>
         <form id="ownerProfileForm" class="o-form" style="max-width:520px">
           <label>Full Name<input id="profName" required></label>
           <label>Email (verified)<input id="profEmail" disabled></label>
@@ -271,7 +316,7 @@
   <div class="o-modal-box">
     <div class="o-modal-head">
       <h3 id="propModalTitle">Add New Property / Mess</h3>
-      <button type="button" class="o-close" onclick="closeOwnerModal('propModal')">✕</button>
+      <button type="button" class="o-close" aria-label="Close" onclick="closeOwnerModal('propModal')"><i data-lucide="x" data-size="16"></i></button>
     </div>
     <form id="propForm" class="o-form">
       <input type="hidden" id="pmId">
@@ -301,11 +346,21 @@
             <option value="kg">per kg</option>
           </select>
         </label>
-        <label>Type / Sharing<input id="pmSharing" placeholder="e.g. Boys 2-Sharing / Pure Veg Mess"></label>
+        <label>Availability Status
+          <select id="pmStatus">
+            <option value="active">Active (Available)</option>
+            <option value="full">Full (No Vacancy)</option>
+            <option value="hidden">Hidden</option>
+          </select>
+        </label>
       </div>
       <div class="grid-2">
+        <label>Type / Sharing<input id="pmSharing" placeholder="e.g. Boys 2-Sharing / Pure Veg Mess"></label>
         <label>Contact Phone<input id="pmPhone" placeholder="+91 98765 43210"></label>
+      </div>
+      <div class="grid-2">
         <label>Timings (if Mess/Shop)<input id="pmTimings" placeholder="e.g. 8 AM - 10 PM"></label>
+        <label>Listing Photo (JPG/PNG, optional)<input type="file" id="pmImage" accept=".jpg,.jpeg,.png"></label>
       </div>
       <label>Full Address &amp; Landmark<input id="pmAddr" placeholder="Near College Gate / Metro Station" required></label>
       <label>Amenities (comma separated)<input id="pmAmenities" placeholder="WiFi, AC, Drinking Water, Laundry, CCTV"></label>
@@ -313,7 +368,7 @@
 
       <div>
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
-          <span style="font-size:12px;font-weight:600;color:#334155">📍 Pin Exact Location on OpenStreetMap (click map)</span>
+          <span style="font-size:12px;font-weight:600;color:#334155;display:inline-flex;align-items:center;gap:5px"><i data-lucide="map-pin" data-size="14"></i> Pin Exact Location on OpenStreetMap (click map)</span>
           <small id="pmCoordsText">18.5204, 73.8567</small>
         </div>
         <div id="ownerPickerMap"></div>
@@ -331,30 +386,30 @@
   <div class="o-modal-box" style="max-width:480px">
     <div class="o-modal-head">
       <h3>Enquiry Details &amp; Reply</h3>
-      <button type="button" class="o-close" onclick="closeOwnerModal('enqReplyModal')">✕</button>
+      <button type="button" class="o-close" aria-label="Close" onclick="closeOwnerModal('enqReplyModal')"><i data-lucide="x" data-size="16"></i></button>
     </div>
     <div id="erStudentBox" style="background:#f8fbff;padding:12px;border-radius:12px;font-size:13px;margin-bottom:12px"></div>
     <form id="erForm" class="o-form">
       <input type="hidden" id="erId">
-      <label>Your Reply to Student<textarea id="erReply" rows="3" placeholder="e.g. Yes, 2-sharing room is available at Rs 6,500/mo. Visit tomorrow at 5 PM." required></textarea></label>
-      <button type="submit" class="btn btn-primary">Send Reply to Bachelor</button>
+      <label>Your Reply to User<textarea id="erReply" rows="3" placeholder="e.g. Yes, 2-sharing room is available at Rs 6,500/mo. Visit tomorrow at 5 PM." required></textarea></label>
+      <button type="submit" class="btn btn-primary">Send Reply</button>
     </form>
   </div>
 </div>
 
 <!-- ============ FOOTER ============ -->
 <footer class="footer">
-  <div class="f-logo"><span class="logo-icon big">🏠</span><div><span class="logo-text">SettleIn</span><small>Find Your Place. Start Your Journey.</small></div></div>
+  <div class="f-logo">
+    <i data-lucide="building-2" data-size="24"></i>
+    <div><span class="logo-text">SettleIn</span><small>Find Your Place. Start Your Journey.</small></div>
+  </div>
   <div class="f-contact">
     <strong>Need help? Contact us</strong>
-    <p>📞 +91 98765 43210 &nbsp;&nbsp;&nbsp; ✉️ support@settlein.com</p>
-  </div>
-  <div class="f-social">
-    <strong>Follow us:</strong>
-    <div class="icons"><span>📷</span><span>in</span><span>▶</span><span>𝕏</span></div>
+    <p><span><i data-lucide="phone" data-size="14"></i> +91 98765 43210</span><span><i data-lucide="mail" data-size="14"></i> support@settlein.com</span></p>
   </div>
 </footer>
 
+<script src="js/icons.js"></script>
 <script src="js/osm.js"></script>
 <script src="js/owner.js"></script>
 </body>

@@ -1,20 +1,55 @@
-/* SettleIn – Real Backend Login / Registration with OTP & Document Verification */
-
+/* SettleIn Authentication, Email OTP Verification & Password Reset */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 
-let role = "bachelor";
-let mode = "register";
+let activeView = "login"; // 'login' | 'register' | 'verify' | 'forgot'
+let loginRole = "user";
+let regRole = "user";
+let pendingVerifyEmail = "";
+let pendingResetEmail = "";
+
+const ROLE_INFO = {
+  user: {
+    heading: "User Login",
+    desc: "Access PGs, mess listings, maps, routes, and your profile",
+    demo: false,
+  },
+  owner: {
+    heading: "Owner Login",
+    desc: "Manage your PG, mess & flat listings and verified enquiries",
+    demo: true,
+  },
+  admin: {
+    heading: "Admin Login",
+    desc: "Review document verifications, monitor listings & manage users",
+    demo: false,
+  },
+};
+
+function emailOk(e) {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e);
+}
 
 function toast(msg, type = "") {
   const t = $("#toast");
   t.textContent = msg;
   t.className = "toast show " + type;
   clearTimeout(toast.t);
-  toast.t = setTimeout(() => (t.className = "toast"), 3500);
+  toast.t = setTimeout(() => (t.className = "toast"), 3600);
 }
 
-const emailOk = e => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e);
+function showAlert(msg, type = "err") {
+  const box = $("#authAlert");
+  if (!msg) {
+    box.className = "alert hidden";
+    box.innerHTML = "";
+    return;
+  }
+  const iconName = type === "ok" ? "check-circle-2" : type === "info" ? "info" : "alert-circle";
+  box.className = `alert ${type}`;
+  box.innerHTML = `${window.icon(iconName, { size: 18 })}<span></span>`;
+  box.querySelector("span").textContent = msg;
+}
 
 function mark(input, bad) {
   const f = input.closest(".field") || input;
@@ -26,433 +61,437 @@ function clearErrors(form) {
   $$(".error", form).forEach(e => e.classList.remove("error"));
 }
 
-/* ---------- role + mode switching ---------- */
-function render() {
-  $("#bachelorPanel").classList.toggle("hidden", role !== "bachelor");
-  $("#ownerPanel").classList.toggle("hidden", role !== "owner");
-  $("#bachelorRegister").classList.toggle("hidden", mode !== "register");
-  $("#bachelorLogin").classList.toggle("hidden", mode !== "login");
-  $("#ownerRegister").classList.toggle("hidden", mode !== "register");
-  $("#ownerLogin").classList.toggle("hidden", mode !== "login");
-}
+function setView(view) {
+  activeView = view;
+  showAlert("");
+  $("#loginView").classList.toggle("hidden", view !== "login");
+  $("#registerView").classList.toggle("hidden", view !== "register");
+  $("#verifyEmailView").classList.toggle("hidden", view !== "verify");
+  $("#forgotView").classList.toggle("hidden", view !== "forgot");
+  $("#mainModeTabs").classList.toggle("hidden", view !== "login" && view !== "register");
 
-$$(".role").forEach(b => b.addEventListener("click", () => {
-  $$(".role").forEach(x => x.classList.remove("active"));
-  b.classList.add("active");
-  role = b.dataset.role;
-  render();
-}));
-
-$$(".mode").forEach(b => b.addEventListener("click", () => {
-  $$(".mode").forEach(x => x.classList.remove("active"));
-  b.classList.add("active");
-  mode = b.dataset.mode;
-  render();
-}));
-
-/* ---------- show / hide password ---------- */
-$$(".eye").forEach(b => b.addEventListener("click", () => {
-  const i = document.getElementById(b.dataset.target);
-  i.type = i.type === "password" ? "text" : "password";
-}));
-
-/* ---------- password strength meter ---------- */
-function bindStrength(inputId, wrapId, textId) {
-  const inp = document.getElementById(inputId);
-  if (!inp) return;
-  inp.addEventListener("input", e => {
-    const v = e.target.value;
-    let s = 0;
-    if (v.length >= 8) s++;
-    if (/[A-Z]/.test(v) && /[a-z]/.test(v)) s++;
-    if (/\d/.test(v)) s++;
-    if (/[^A-Za-z0-9]/.test(v)) s++;
-    const bars = $$(`#${wrapId} i`);
-    const colors = ["#d93a3a", "#e8892b", "#d9c22b", "#1a9a5b"];
-    bars.forEach((b, i) => (b.style.background = i < s ? colors[s - 1] : "#e2e8f3"));
-    document.getElementById(textId).textContent = v ? ["Weak", "Fair", "Good", "Strong"][Math.max(s - 1, 0)] : "";
+  $$("#mainModeTabs .mode").forEach(b => {
+    b.classList.toggle("active", b.dataset.mode === view);
   });
-}
-bindStrength("bPass", "bStrength", "bStrengthText");
-bindStrength("oPass", "oStrength", "oStrengthText");
 
-/* ---------- ID type + file upload (bachelor) ---------- */
-let idType = "College ID";
-$$(".idbtn").forEach(b => b.addEventListener("click", () => {
-  $$(".idbtn").forEach(x => x.classList.remove("active"));
-  b.classList.add("active");
-  idType = b.dataset.id;
-}));
-
-function validFile(file) {
-  if (!file) return false;
-  const okType = /\.(jpe?g|png|pdf)$/i.test(file.name);
-  if (!okType) { toast("Only JPG, PNG or PDF allowed", "err"); return false; }
-  if (file.size < 200) { toast("File appears empty", "err"); return false; }
-  if (file.size > 5 * 1024 * 1024) { toast("File must be under 5 MB", "err"); return false; }
-  return true;
+  if (view === "login") {
+    $("#authCardTitle").textContent = "Sign in to SettleIn";
+    $("#authCardSub").textContent = "Select your account role to continue";
+  } else if (view === "register") {
+    $("#authCardTitle").textContent = "Create your SettleIn Account";
+    $("#authCardSub").textContent = "Register as a User or Property/Mess Owner";
+  } else if (view === "verify") {
+    $("#authCardTitle").textContent = "Email Verification";
+    $("#authCardSub").textContent = "Enter the 6-digit OTP sent to your email";
+  } else if (view === "forgot") {
+    $("#authCardTitle").textContent = "Password Recovery";
+    $("#authCardSub").textContent = "Verify your email via OTP to set a new password";
+    $("#forgotRequestForm").classList.remove("hidden");
+    $("#resetPasswordForm").classList.add("hidden");
+  }
 }
 
-const bFile = $("#bFile"), bUpload = $("#bUpload");
-bFile.addEventListener("change", () => {
-  const f = bFile.files[0];
-  if (f && validFile(f)) {
-    bUpload.classList.add("done");
-    $("#bUploadTitle").textContent = `✓ ${f.name} (${Math.round(f.size / 1024)} KB)`;
-  } else {
-    bFile.value = "";
-    bUpload.classList.remove("done");
-    $("#bUploadTitle").textContent = "Upload Document (Drag & Drop or Click)";
-  }
-});
-["dragover", "dragenter"].forEach(ev => bUpload.addEventListener(ev, e => { e.preventDefault(); bUpload.classList.add("drag"); }));
-["dragleave", "drop"].forEach(ev => bUpload.addEventListener(ev, e => { e.preventDefault(); bUpload.classList.remove("drag"); }));
-bUpload.addEventListener("drop", e => {
-  if (e.dataTransfer.files[0]) {
-    bFile.files = e.dataTransfer.files;
-    bFile.dispatchEvent(new Event("change"));
-  }
-});
+function updateRoleUI() {
+  $$("#loginRoles .role").forEach(b => b.classList.toggle("active", b.dataset.role === loginRole));
+  const info = ROLE_INFO[loginRole] || ROLE_INFO.user;
+  $("#loginHeading").textContent = info.heading;
+  $("#loginDesc").textContent = info.desc;
+  $("#demoOwnerHint").classList.toggle("hidden", !info.demo);
 
-/* ---------- owner document boxes ---------- */
-$$(".doc").forEach(box => {
-  const input = $("input", box);
-  input.addEventListener("change", () => {
-    const f = input.files[0];
-    if (f && validFile(f)) {
-      box.classList.add("done");
-      $(".d-file", box).textContent = `✓ ${f.name}`;
+  $$("#registerRoles .role").forEach(b => b.classList.toggle("active", b.dataset.role === regRole));
+  $("#regHeading").textContent = regRole === "owner" ? "Create Owner Account" : "Create User Account";
+}
+
+function startCooldown(btn, seconds, label) {
+  let left = Math.max(1, Number(seconds) || 60);
+  clearInterval(btn._timer);
+  btn.disabled = true;
+  btn.textContent = `Resend (${left}s)`;
+  btn._timer = setInterval(() => {
+    left -= 1;
+    if (left <= 0) {
+      clearInterval(btn._timer);
+      btn.disabled = false;
+      btn.textContent = label || "Resend Code";
     } else {
-      input.value = "";
-      box.classList.remove("done");
-      $(".d-file", box).textContent = "";
+      btn.textContent = `Resend (${left}s)`;
     }
-  });
-});
-
-/* ---------- mess section enabled only for Mess owners ---------- */
-function updateMessState() {
-  const isMess = $("#oType").value === "Mess" ||
-    $$("#oServices input").some(c => c.value === "Mess" && c.checked);
-  $("#messBox").classList.toggle("disabled", !isMess);
-  $("#messHead").classList.toggle("disabled", !isMess);
-}
-$("#oType").addEventListener("change", () => {
-  $$("#oServices input").forEach(c => { if (c.value === $("#oType").value) c.checked = true; });
-  updateMessState();
-});
-$$("#oServices input").forEach(c => c.addEventListener("change", updateMessState));
-updateMessState();
-
-/* ---------- Real Backend OTP ---------- */
-const otpState = {
-  b: { verified: false },
-  o: { verified: false },
-  bl: { verified: false },
-  ol: { verified: false }
-};
-
-function setupOtp(key, emailId, otpId, btnId, hintId, purpose) {
-  const btn = document.getElementById(btnId);
-  const hint = document.getElementById(hintId);
-  const otpInput = document.getElementById(otpId);
-  let timer = null;
-
-  btn.addEventListener("click", async () => {
-    const emailEl = document.getElementById(emailId);
-    const email = emailEl.value.trim().toLowerCase();
-    if (!emailOk(email)) {
-      mark(emailEl, true);
-      toast("Enter a valid email address first", "err");
-      return;
-    }
-    mark(emailEl, false);
-    btn.disabled = true;
-    btn.textContent = "Sending...";
-
-    try {
-      const res = await fetch("/api/otp/send", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, purpose })
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        hint.className = "hint bad";
-        hint.textContent = data.error || "Could not send OTP";
-        toast(data.error || "Could not send OTP", "err");
-        btn.disabled = false;
-        btn.textContent = "Send OTP";
-        return;
-      }
-
-      otpState[key].verified = false;
-      hint.className = "hint ok";
-      hint.textContent = data.demo_otp
-        ? `OTP sent! (Local preview OTP: ${data.demo_otp} — valid 5 min)`
-        : `${data.message} (valid 5 min)`;
-      toast("OTP sent successfully!", "ok");
-
-      let left = 30;
-      clearInterval(timer);
-      timer = setInterval(() => {
-        btn.textContent = `Resend ${left--}s`;
-        if (left < 0) {
-          clearInterval(timer);
-          btn.disabled = false;
-          btn.textContent = "Resend OTP";
-        }
-      }, 1000);
-    } catch {
-      hint.className = "hint bad";
-      hint.textContent = "Server error sending OTP";
-      btn.disabled = false;
-      btn.textContent = "Send OTP";
-    }
-  });
-
-  otpInput.addEventListener("input", async () => {
-    otpInput.value = otpInput.value.replace(/\D/g, "");
-    otpState[key].verified = false;
-    if (otpInput.value.length !== 6) return;
-
-    const email = document.getElementById(emailId).value.trim().toLowerCase();
-    try {
-      const res = await fetch("/api/otp/verify", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, code: otpInput.value, purpose })
-      });
-      const data = await res.json();
-      if (res.ok && data.verified) {
-        otpState[key].verified = true;
-        hint.className = "hint ok";
-        hint.textContent = "✓ OTP verified by server";
-      } else {
-        otpState[key].verified = false;
-        hint.className = "hint bad";
-        hint.textContent = data.error || "Invalid OTP";
-      }
-    } catch {
-      hint.className = "hint bad";
-      hint.textContent = "Could not verify OTP";
-    }
-  });
+  }, 1000);
 }
 
-setupOtp("b", "bEmail", "bOtp", "bSendOtp", "bOtpHint", "register");
-setupOtp("o", "oEmail", "oOtp", "oSendOtp", "oOtpHint", "register");
-setupOtp("bl", "blEmail", "blOtp", "blSendOtp", "blOtpHint", "login");
-setupOtp("ol", "olEmail", "olOtp", "olSendOtp", "olOtpHint", "login");
+/* ---------- Bindings ---------- */
+$$("#mainModeTabs .mode").forEach(b => b.addEventListener("click", () => setView(b.dataset.mode)));
+$("#goToRegisterBtn").addEventListener("click", () => setView("register"));
+$("#goToLoginBtn").addEventListener("click", () => setView("login"));
+$("#openForgotBtn").addEventListener("click", () => {
+  $("#forgotEmail").value = $("#loginEmail").value.trim();
+  setView("forgot");
+});
+$("#backFromVerifyBtn").addEventListener("click", () => setView("login"));
+$("#backFromForgotBtn").addEventListener("click", () => setView("login"));
+$("#backFromResetBtn").addEventListener("click", () => setView("login"));
 
-/* ---------- Login OTP vs Password Toggles ---------- */
-const loginMode = { bachelor: "password", owner: "password" };
+$$("#loginRoles .role").forEach(b =>
+  b.addEventListener("click", () => {
+    loginRole = b.dataset.role;
+    updateRoleUI();
+  })
+);
+$$("#registerRoles .role").forEach(b =>
+  b.addEventListener("click", () => {
+    regRole = b.dataset.role;
+    updateRoleUI();
+  })
+);
 
-function bindLoginToggle(roleKey, btnId, passWrapId, otpWrapId) {
-  const btn = document.getElementById(btnId);
+/* ---------- Password Eye Toggles ---------- */
+$$(".eye").forEach(btn =>
   btn.addEventListener("click", () => {
-    const useOtp = loginMode[roleKey] === "password";
-    loginMode[roleKey] = useOtp ? "otp" : "password";
-    document.getElementById(passWrapId).classList.toggle("hidden", useOtp);
-    document.getElementById(otpWrapId).classList.toggle("hidden", !useOtp);
-    btn.textContent = useOtp ? "Use Password Login instead" : "Use OTP Login instead";
-  });
-}
-bindLoginToggle("bachelor", "blToggleOtp", "blPassWrap", "blOtpWrap");
-bindLoginToggle("owner", "olToggleOtp", "olPassWrap", "olOtpWrap");
+    const inp = document.getElementById(btn.dataset.target);
+    if (!inp) return;
+    const show = inp.type === "password";
+    inp.type = show ? "text" : "password";
+    btn.innerHTML = window.icon(show ? "eye-off" : "eye", { size: 17 });
+  })
+);
 
-/* ---------- Bachelor Register Submit ---------- */
-$("#bachelorRegister").addEventListener("submit", async e => {
-  e.preventDefault();
-  const f = e.target;
-  clearErrors(f);
+/* ---------- Password Strength ---------- */
+$("#regPassword").addEventListener("input", e => {
+  const v = e.target.value;
+  let s = 0;
+  if (v.length >= 8) s++;
+  if (/[A-Z]/.test(v) && /[a-z]/.test(v)) s++;
+  if (/\d/.test(v)) s++;
+  if (/[^A-Za-z0-9]/.test(v)) s++;
+  const bars = $$("#regStrength i");
+  const colors = ["#d93a3a", "#e8892b", "#d9c22b", "#15803d"];
+  bars.forEach((b, idx) => (b.style.background = idx < s ? colors[s - 1] : "#e2e8f3"));
+  $("#regStrengthText").textContent = v ? ["Weak", "Fair", "Good", "Strong"][Math.max(s - 1, 0)] : "";
+});
 
-  const name = $("#bName"), age = $("#bAge"), gender = $("#bGender"),
-        phone = $("#bPhone"), email = $("#bEmail"), pass = $("#bPass"), otp = $("#bOtp");
-
-  let ok = true;
-  ok &= mark(name, name.value.trim().length < 3);
-  ok &= mark(age, !(Number(age.value) >= 16 && Number(age.value) <= 60));
-  ok &= mark(gender, !gender.value);
-  ok &= mark(email, !emailOk(email.value.trim()));
-  ok &= mark(pass, pass.value.length < 8);
-  if (!ok) return toast("Please fill all details correctly", "err");
-
-  if (!bFile.files[0]) {
-    bUpload.style.borderColor = "var(--err)";
-    return toast(`Upload your ${idType} for document verification`, "err");
-  }
-  if (otp.value.trim().length !== 6 || !otpState.b.verified) {
-    return toast("Please send & verify your 6-digit OTP first", "err");
-  }
-
-  const fd = new FormData();
-  fd.append("name", name.value.trim());
-  fd.append("age", age.value);
-  fd.append("gender", gender.value);
-  fd.append("phone", phone.value.trim());
-  fd.append("email", email.value.trim().toLowerCase());
-  fd.append("password", pass.value);
-  fd.append("id_type", idType);
-  fd.append("otp_code", otp.value.trim());
-  fd.append("id_file", bFile.files[0]);
-
-  const btn = $("#bRegBtn");
-  btn.disabled = true;
-  btn.textContent = "Verifying & Creating Account...";
-
-  try {
-    const res = await fetch("/api/auth/register/bachelor", { method: "POST", body: fd });
-    const data = await res.json();
-    if (!res.ok) {
-      toast(data.error || "Registration failed", "err");
-      btn.disabled = false;
-      btn.textContent = "Verify & Continue to Home →";
-      return;
-    }
-    toast("Account & documents verified! Opening Home...", "ok");
-    setTimeout(() => (window.location.href = data.redirect || "home.html"), 700);
-  } catch {
-    toast("Network error. Is the server running?", "err");
-    btn.disabled = false;
-    btn.textContent = "Verify & Continue to Home →";
+/* ---------- Numeric-only OTP inputs ---------- */
+["verifyOtpInput", "resetOtpInput"].forEach(id => {
+  const el = document.getElementById(id);
+  if (el) {
+    el.addEventListener("input", () => {
+      el.value = el.value.replace(/\D/g, "").slice(0, 6);
+    });
   }
 });
 
-/* ---------- Owner Register Submit ---------- */
-$("#ownerRegister").addEventListener("submit", async e => {
+/* ---------- Login Submit ---------- */
+$("#loginForm").addEventListener("submit", async e => {
   e.preventDefault();
-  const f = e.target;
-  clearErrors(f);
+  clearErrors(e.target);
+  showAlert("");
 
-  const name = $("#oName"), phone = $("#oPhone"), email = $("#oEmail"), pass = $("#oPass"),
-        type = $("#oType"), area = $("#oArea"), prop = $("#oProp"), addr = $("#oAddr"), otp = $("#oOtp");
-
-  let ok = true;
-  ok &= mark(name, name.value.trim().length < 2);
-  ok &= mark(phone, phone.value.trim().length < 8);
-  ok &= mark(email, !emailOk(email.value.trim()));
-  ok &= mark(pass, pass.value.length < 8);
-  ok &= mark(type, !type.value);
-  ok &= mark(area, !area.value);
-  ok &= mark(prop, prop.value.trim().length < 2);
-  ok &= mark(addr, addr.value.trim().length < 4);
-  if (!ok) return toast("Please fill all required owner & property details", "err");
-
-  const services = $$("#oServices input:checked").map(c => c.value);
-  if (!services.length) services.push(type.value);
-
-  const docFiles = {};
-  $$(".doc").forEach(box => {
-    const inp = $("input", box);
-    if (inp.files[0]) docFiles[box.dataset.doc] = inp.files[0];
-  });
-
-  if (!docFiles.idproof) return toast("Property Identity Proof is required", "err");
-  if ((services.includes("PG") || type.value === "PG") && !docFiles.pgreg) {
-    return toast("Upload PG Registration Documents", "err");
-  }
-  if ((services.includes("Flat") || type.value === "Flat") && !docFiles.flat) {
-    return toast("Upload Flat Ownership Proof", "err");
-  }
-  const isMess = services.includes("Mess") || type.value === "Mess";
-  if (isMess && (!$("#messDetail").value.trim() || !docFiles.mess)) {
-    return toast("Enter mess details and upload Mess FSSAI/Licence proof", "err");
-  }
-  if (otp.value.trim().length !== 6 || !otpState.o.verified) {
-    return toast("Please send & verify your 6-digit OTP first", "err");
-  }
-
-  const fd = new FormData();
-  fd.append("name", name.value.trim());
-  fd.append("phone", phone.value.trim());
-  fd.append("email", email.value.trim().toLowerCase());
-  fd.append("password", pass.value);
-  fd.append("property_type", type.value);
-  fd.append("area", area.value);
-  fd.append("property_name", prop.value.trim());
-  fd.append("price", $("#oPrice").value || "0");
-  fd.append("sharing_type", $("#oSharing").value.trim());
-  fd.append("address", addr.value.trim());
-  fd.append("amenities", $("#oAmenities").value.trim());
-  fd.append("services", JSON.stringify(services));
-  fd.append("mess_detail", isMess ? $("#messDetail").value.trim() : "");
-  fd.append("otp_code", otp.value.trim());
-
-  Object.entries(docFiles).forEach(([key, file]) => fd.append(key, file));
-
-  const btn = $("#oRegBtn");
-  btn.disabled = true;
-  btn.textContent = "Verifying Docs & Setting Up Dashboard...";
-
-  try {
-    const res = await fetch("/api/auth/register/owner", { method: "POST", body: fd });
-    const data = await res.json();
-    if (!res.ok) {
-      toast(data.error || "Owner registration failed", "err");
-      btn.disabled = false;
-      btn.textContent = "Submit, Verify & Open Owner Dashboard →";
-      return;
-    }
-    toast("Owner verified! Opening your Dashboard...", "ok");
-    setTimeout(() => (window.location.href = data.redirect || "owner.html"), 700);
-  } catch {
-    toast("Network error. Is the server running?", "err");
-    btn.disabled = false;
-    btn.textContent = "Submit, Verify & Open Owner Dashboard →";
-  }
-});
-
-/* ---------- Real Logins (Bachelor & Owner) ---------- */
-async function submitLogin(wantedRole, emailEl, passEl, otpEl) {
+  const emailEl = $("#loginEmail");
+  const passEl = $("#loginPassword");
   const email = emailEl.value.trim().toLowerCase();
-  const useOtp = loginMode[wantedRole] === "otp";
+  const password = passEl.value;
 
-  if (!emailOk(email)) {
-    mark(emailEl, true);
-    return toast("Enter a valid email address", "err");
+  let ok = true;
+  ok &= mark(emailEl, !emailOk(email));
+  ok &= mark(passEl, !password);
+  if (!ok) {
+    showAlert("Please enter a valid email address and password.");
+    return;
   }
-  mark(emailEl, false);
 
-  const payload = { email, role: wantedRole };
-  if (useOtp) {
-    if (otpEl.value.trim().length !== 6) return toast("Enter the 6-digit OTP", "err");
-    payload.otp_code = otpEl.value.trim();
-  } else {
-    if (!passEl.value) {
-      mark(passEl, true);
-      return toast("Enter your password", "err");
-    }
-    mark(passEl, false);
-    payload.password = passEl.value;
-  }
+  const btn = $("#loginSubmitBtn");
+  btn.disabled = true;
+  btn.querySelector("span").textContent = "Signing in...";
 
   try {
     const res = await fetch("/api/auth/login", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload)
+      body: JSON.stringify({ email, password, role: loginRole }),
     });
     const data = await res.json();
     if (!res.ok) {
-      toast(data.error || "Login failed", "err");
+      if (data.code === "EMAIL_NOT_VERIFIED") {
+        pendingVerifyEmail = data.email || email;
+        $("#verifyEmailDisplay").textContent = pendingVerifyEmail;
+        setView("verify");
+        showAlert(data.error, "info");
+      } else {
+        showAlert(data.error || "Login failed");
+      }
+      btn.disabled = false;
+      btn.querySelector("span").textContent = "Login";
       return;
     }
+
     toast(`Welcome back, ${data.user.name}!`, "ok");
-    setTimeout(() => (window.location.href = data.redirect), 600);
+    setTimeout(() => (window.location.href = data.redirect), 400);
   } catch {
-    toast("Network error. Please try again.", "err");
+    showAlert("Network error. Please verify the server is running.");
+    btn.disabled = false;
+    btn.querySelector("span").textContent = "Login";
   }
-}
-
-$("#bachelorLogin").addEventListener("submit", e => {
-  e.preventDefault();
-  submitLogin("bachelor", $("#blEmail"), $("#blPass"), $("#blOtp"));
 });
 
-$("#ownerLogin").addEventListener("submit", e => {
+/* ---------- Register Submit ---------- */
+$("#registerForm").addEventListener("submit", async e => {
   e.preventDefault();
-  submitLogin("owner", $("#olEmail"), $("#olPass"), $("#olOtp"));
+  clearErrors(e.target);
+  showAlert("");
+
+  const nameEl = $("#regName");
+  const emailEl = $("#regEmail");
+  const passEl = $("#regPassword");
+  const confEl = $("#regConfirmPassword");
+
+  const name = nameEl.value.trim();
+  const email = emailEl.value.trim().toLowerCase();
+  const password = passEl.value;
+  const confirmPassword = confEl.value;
+
+  let ok = true;
+  ok &= mark(nameEl, name.length < 2);
+  ok &= mark(emailEl, !emailOk(email));
+  ok &= mark(passEl, password.length < 8);
+  ok &= mark(confEl, !confirmPassword || confirmPassword !== password);
+  if (!ok) {
+    showAlert("Please check your name, email, password (min 8 chars), and confirmation.");
+    return;
+  }
+
+  const btn = $("#regSubmitBtn");
+  btn.disabled = true;
+  btn.querySelector("span").textContent = "Creating account & sending email...";
+
+  try {
+    const res = await fetch("/api/auth/register", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name,
+        email,
+        password,
+        confirm_password: confirmPassword,
+        role: regRole,
+      }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      showAlert(data.error || "Registration failed.");
+      btn.disabled = false;
+      btn.querySelector("span").textContent = "Register & Send Verification Code";
+      return;
+    }
+
+    pendingVerifyEmail = data.email || email;
+    $("#verifyEmailDisplay").textContent = pendingVerifyEmail;
+    $("#verifyOtpInput").value = "";
+    setView("verify");
+    showAlert(data.message || "Verification code sent to your email.", "ok");
+    startCooldown($("#resendVerifyOtpBtn"), data.cooldown_seconds || 60, "Resend Code");
+    btn.disabled = false;
+    btn.querySelector("span").textContent = "Register & Send Verification Code";
+  } catch {
+    showAlert("Network error while registering. Please try again.");
+    btn.disabled = false;
+    btn.querySelector("span").textContent = "Register & Send Verification Code";
+  }
 });
 
-render();
+/* ---------- Email OTP Verification ---------- */
+$("#verifyEmailForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  showAlert("");
+  const code = $("#verifyOtpInput").value.trim();
+  if (!/^\d{6}$/.test(code)) {
+    showAlert("Please enter the 6-digit verification OTP.");
+    return;
+  }
+
+  const btn = $("#verifyEmailBtn");
+  btn.disabled = true;
+  btn.querySelector("span").textContent = "Verifying...";
+
+  try {
+    const res = await fetch("/api/auth/verify-email", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: pendingVerifyEmail, otp_code: code }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      showAlert(data.error || "Verification failed.");
+      btn.disabled = false;
+      btn.querySelector("span").textContent = "Verify Email & Continue to Login";
+      return;
+    }
+
+    $("#loginEmail").value = pendingVerifyEmail;
+    loginRole = regRole;
+    updateRoleUI();
+    setView("login");
+    showAlert(data.message || "Email verified! You can now log in.", "ok");
+    toast("Email verified successfully!", "ok");
+    btn.disabled = false;
+    btn.querySelector("span").textContent = "Verify Email & Continue to Login";
+  } catch {
+    showAlert("Network error during email verification.");
+    btn.disabled = false;
+    btn.querySelector("span").textContent = "Verify Email & Continue to Login";
+  }
+});
+
+$("#resendVerifyOtpBtn").addEventListener("click", async () => {
+  if (!pendingVerifyEmail) return;
+  showAlert("");
+  const btn = $("#resendVerifyOtpBtn");
+  btn.disabled = true;
+  btn.textContent = "Sending...";
+  try {
+    const res = await fetch("/api/auth/resend-otp", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: pendingVerifyEmail, purpose: "register" }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      showAlert(data.error || "Could not resend OTP.");
+      if (res.status === 429 && data.retry_after) {
+        startCooldown(btn, data.retry_after, "Resend Code");
+      } else {
+        btn.disabled = false;
+        btn.textContent = "Resend Code";
+      }
+      return;
+    }
+    showAlert(data.message || "A new verification code has been sent.", "ok");
+    startCooldown(btn, data.cooldown_seconds || 60, "Resend Code");
+  } catch {
+    showAlert("Network error sending OTP.");
+    btn.disabled = false;
+    btn.textContent = "Resend Code";
+  }
+});
+
+/* ---------- Forgot Password & Reset ---------- */
+$("#forgotRequestForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  showAlert("");
+  const emailEl = $("#forgotEmail");
+  const email = emailEl.value.trim().toLowerCase();
+  if (!mark(emailEl, !emailOk(email))) {
+    showAlert("Please enter a valid email address.");
+    return;
+  }
+
+  const btn = $("#forgotSendBtn");
+  btn.disabled = true;
+  btn.querySelector("span").textContent = "Sending reset code...";
+
+  try {
+    const res = await fetch("/api/auth/forgot-password", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      showAlert(data.error || "Could not send password reset code.");
+      btn.disabled = false;
+      btn.querySelector("span").textContent = "Send Reset Code";
+      return;
+    }
+    pendingResetEmail = email;
+    $("#resetEmailDisplay").textContent = email;
+    $("#forgotRequestForm").classList.add("hidden");
+    $("#resetPasswordForm").classList.remove("hidden");
+    showAlert(data.message || "Password reset code sent.", "ok");
+    startCooldown($("#resendResetOtpBtn"), data.cooldown_seconds || 60, "Resend Code");
+    btn.disabled = false;
+    btn.querySelector("span").textContent = "Send Reset Code";
+  } catch {
+    showAlert("Network error sending reset code.");
+    btn.disabled = false;
+    btn.querySelector("span").textContent = "Send Reset Code";
+  }
+});
+
+$("#resendResetOtpBtn").addEventListener("click", async () => {
+  if (!pendingResetEmail) return;
+  showAlert("");
+  const btn = $("#resendResetOtpBtn");
+  btn.disabled = true;
+  btn.textContent = "Sending...";
+  try {
+    const res = await fetch("/api/auth/resend-otp", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: pendingResetEmail, purpose: "reset" }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      showAlert(data.error || "Could not resend reset code.");
+      btn.disabled = false;
+      btn.textContent = "Resend Code";
+      return;
+    }
+    showAlert(data.message || "Reset code resent.", "ok");
+    startCooldown(btn, data.cooldown_seconds || 60, "Resend Code");
+  } catch {
+    showAlert("Network error.");
+    btn.disabled = false;
+    btn.textContent = "Resend Code";
+  }
+});
+
+$("#resetPasswordForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  showAlert("");
+  const code = $("#resetOtpInput").value.trim();
+  const newPass = $("#resetNewPassword").value;
+  const confPass = $("#resetConfirmPassword").value;
+
+  if (!/^\d{6}$/.test(code)) {
+    showAlert("Enter the 6-digit reset OTP.");
+    return;
+  }
+  if (newPass.length < 8 || newPass !== confPass) {
+    showAlert("Passwords must match and be at least 8 characters.");
+    return;
+  }
+
+  const btn = $("#resetSubmitBtn");
+  btn.disabled = true;
+  btn.querySelector("span").textContent = "Updating password...";
+
+  try {
+    const res = await fetch("/api/auth/reset-password", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        email: pendingResetEmail,
+        otp_code: code,
+        new_password: newPass,
+        confirm_password: confPass,
+      }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      showAlert(data.error || "Password reset failed.");
+      btn.disabled = false;
+      btn.querySelector("span").textContent = "Reset Password";
+      return;
+    }
+    $("#loginEmail").value = pendingResetEmail;
+    setView("login");
+    showAlert(data.message || "Password reset successful. Please log in.", "ok");
+    btn.disabled = false;
+    btn.querySelector("span").textContent = "Reset Password";
+  } catch {
+    showAlert("Network error.");
+    btn.disabled = false;
+    btn.querySelector("span").textContent = "Reset Password";
+  }
+});
+
+updateRoleUI();
+setView("login");
