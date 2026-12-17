@@ -1,0 +1,28 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SettleIn - Owner Panel</title><link rel="stylesheet" href="style.css"></head>
+<body data-page="dash"><div class="app">
+<aside class="side"><a class="logo" href="index.html">SettleIn</a>
+<a href="#dashboard">Dashboard</a><a href="#properties">My Properties</a><a href="#add">Add Property</a><a href="#enquiries">Enquiries</a><a href="#reviews">Reviews &amp; Ratings</a><a href="#analytics">Analytics</a><a href="#notifications">Notifications</a><a href="#documents">My Documents</a><a href="#profile">Profile &amp; Settings</a><a href="index.html">Back to Home</a></aside>
+<main class="main">
+<div class="view" id="dashboard"><h1>Welcome back, Rahul</h1><p class="sub">Manage your services and track customer interest.</p>
+<div class="stats"><div class="stat"><b id="sp">0</b>Total Properties</div><div class="stat"><b>1,250</b>Total Views</div><div class="stat"><b>180</b>Added to Favorites</div><div class="stat"><b>45</b>Total Reviews</div></div>
+<a class="btn" href="#add">Add New Property</a></div>
+<div class="view" id="properties"><h1>My Properties</h1><p class="sub">Manage all your listed properties</p><div class="grid" id="plist"></div></div>
+<div class="view" id="add"><h1>Add Property</h1><p class="sub">List a new PG, Flat or Hostel</p>
+<form id="pf"><label>Property Type<select name="type"><option>PG</option><option>Flat</option><option>Hostel</option><option>Mess</option></select></label>
+<label>Property Name<input name="name" required></label><label>Location<input name="loc" required></label><label>Rent / Month<input name="rent" type="number" required></label>
+<label>Photo<input type="file" accept="image/*"></label><label>Description<textarea name="desc"></textarea></label><button class="btn">Add Property</button></form></div>
+<div class="view" id="enquiries"><h1>Enquiries</h1><p class="sub">View and respond to customer enquiries</p>
+<table><thead><tr><th>Name</th><th>Query</th><th>Date</th><th>Status</th><th>Action</th></tr></thead><tbody id="eq"></tbody></table></div>
+<div class="view" id="reviews"><h1>Reviews &amp; Ratings</h1><p class="sub">What users say about your services</p>
+<div class="stats"><div class="stat"><b>4.5</b>Overall Rating</div><div class="stat"><b>342</b>Total Reviews</div></div>
+5 star 68%<div class="bar" style="width:68%"></div>4 star 18%<div class="bar" style="width:18%"></div>3 star 8%<div class="bar" style="width:8%"></div>
+<div class="note"><span>Sneha Patil: Very good service! Highly recommended.</span><span>10 Nov 2026</span></div><div class="note"><span>Rohit Deshmukh: Clean rooms and good food.</span><span>08 Nov 2026</span></div></div>
+<div class="view" id="analytics"><h1>Analytics</h1><p class="sub">Track performance and growth</p>
+<div class="stats"><div class="stat"><b>350</b>Total Views</div><div class="stat"><b>65</b>Favorites</div><div class="stat"><b>300</b>Enquiries</div></div>
+<p>Week 1</p><div class="bar" style="width:40%"></div><p>Week 2</p><div class="bar" style="width:65%"></div><p>Week 3</p><div class="bar" style="width:85%"></div></div>
+<div class="view" id="notifications"><h1>Notifications</h1><p class="sub">Stay updated with latest alerts</p><button class="btn" id="mar" style="margin-bottom:12px">Mark all as read</button><div id="nl"></div></div>
+<div class="view" id="documents"><h1>My Documents</h1><p class="sub">Manage your important documents</p>
+<form id="df"><label>Upload Document<input type="file" id="docf" accept=".pdf,.jpg,.png"></label><button class="btn">Upload</button></form><div id="dl" style="margin-top:14px"></div></div>
+<div class="view" id="profile"><h1>Profile &amp; Settings</h1><p class="sub">Update your profile and preferences</p>
+<form id="prf"><img src="" alt="Profile photo" style="width:100px;height:100px;border-radius:50%"><label>Name<input name="name" value="Rahul Sharma"></label><label>Email<input name="email" value="rahul@example.com"></label><label>Phone<input name="phone" value="+91 98765 43210"></label><label>Shop Name<input name="shop" value="Sai Services"></label><label>Address<input name="addr" value="Katraj, Pune"></label><button class="btn">Update Profile</button></form></div>
+</main></div><script src="app.js"></script></body></html>
