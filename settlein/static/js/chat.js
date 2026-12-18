@@ -5,14 +5,14 @@
   document.body.insertAdjacentHTML(
     "beforeend",
     `
-    <button id="cb" type="button">💬 Ask SettleIn</button>
+    <button id="cb" type="button"> Ask SettleIn</button>
     <div id="cp" class="chat-panel">
       <div class="chat-head">
         <div>
           <strong>SettleIn Assistant</strong>
           <small>PGs, Mess, Metro &amp; Bus Guide</small>
         </div>
-        <button type="button" id="cc" aria-label="Close chat">✕</button>
+        <button type="button" id="cc" aria-label="Close chat"></button>
       </div>
       <div id="cm">
         <div class="bot-msg">
@@ -80,10 +80,10 @@
             }).replace(/'/g, "&#39;");
             return `<div class="chat-card">
               <b>${i.name}</b> <small>(${i.area})</small><br>
-              <span>${p} • ★ ${i.rating || 4.2}</span><br>
+              <span>${p} •  ${i.rating || 4.2}</span><br>
               <div class="chat-card-acts">
-                <a href="javascript:void(0)" onclick='openMapModal(${itemJson})'>🗺️ OpenMap</a>
-                <a href="javascript:void(0)" onclick="if(window.openEnquiryModal){if(!loadedItems.some(x=>x.id===${i.id}))loadedItems.push(${itemJson});openEnquiryModal(${i.id})}">✉️ Enquire</a>
+                <a href="javascript:void(0)" onclick='openMapModal(${itemJson})'> OpenMap</a>
+                <a href="javascript:void(0)" onclick="if(window.openEnquiryModal){if(!loadedItems.some(x=>x.id===${i.id}))loadedItems.push(${itemJson});openEnquiryModal(${i.id})}"> Enquire</a>
               </div>
             </div>`;
           })

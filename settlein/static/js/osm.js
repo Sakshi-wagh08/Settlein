@@ -62,7 +62,7 @@
           <div class="si-modal-box">
             <div class="si-modal-head">
               <div><h3 id="siMapTitle">Location</h3><small id="siMapSub"></small></div>
-              <button type="button" class="si-close" id="siMapClose">✕</button>
+              <button type="button" class="si-close" id="siMapClose"></button>
             </div>
             <div id="siModalMap" style="height:340px;border-radius:12px;margin:10px 0;background:#e8f1ff"></div>
             <div class="si-modal-foot">

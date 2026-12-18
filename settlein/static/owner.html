@@ -12,24 +12,24 @@
   <!-- ============ SIDEBAR ============ -->
   <aside class="sidebar">
     <div class="logo">
-      <div class="logo-row"><span class="logo-icon">🏠</span><span class="logo-text">SettleIn</span></div>
+      <div class="logo-row"><span class="logo-icon"></span><span class="logo-text">SettleIn</span></div>
       <small>Owner &amp; Provider Portal</small>
     </div>
 
     <nav class="menu" id="ownerMenu">
-      <a href="#dashboard" data-view="dashboard" class="active"><span>🏠</span> Dashboard</a>
-      <a href="#properties" data-view="properties"><span>🏢</span> My Properties &amp; Mess</a>
-      <a href="#add" data-action="openAdd"><span>➕</span> Add PG / Mess</a>
-      <a href="#enquiries" data-view="enquiries"><span>✉️</span> Enquiries <b class="badge" id="navEnqBadge">0</b></a>
+      <a href="#dashboard" data-view="dashboard" class="active"><span></span> Dashboard</a>
+      <a href="#properties" data-view="properties"><span></span> My Properties &amp; Mess</a>
+      <a href="#add" data-action="openAdd"><span></span> Add PG / Mess</a>
+      <a href="#enquiries" data-view="enquiries"><span></span> Enquiries <b class="badge" id="navEnqBadge">0</b></a>
       <a href="#reviews" data-view="reviews"><span>⭐</span> Reviews &amp; Ratings</a>
-      <a href="#notifications" data-view="notifications"><span>🔔</span> Notifications <b class="badge" id="navNoteBadge">0</b></a>
-      <a href="#documents" data-view="documents"><span>📄</span> My Documents</a>
-      <a href="#profile" data-view="profile"><span>⚙️</span> Profile &amp; Settings</a>
-      <a href="home.html"><span>🗺️</span> Explorer View</a>
+      <a href="#notifications" data-view="notifications"><span></span> Notifications <b class="badge" id="navNoteBadge">0</b></a>
+      <a href="#documents" data-view="documents"><span></span> My Documents</a>
+      <a href="#profile" data-view="profile"><span></span> Profile &amp; Settings</a>
+      <a href="home.html"><span></span> Explorer View</a>
     </nav>
 
     <div class="grow-card">
-      <div class="skyline">🏙️</div>
+      <div class="skyline"></div>
       <p>Grow Your Business<br>with SettleIn!</p>
       <button type="button" class="btn btn-primary btn-sm" onclick="openPropertyModal()">Add Another Property →</button>
     </div>
@@ -42,12 +42,12 @@
 
     <!-- top bar -->
     <header class="topbar">
-      <div class="search">🔍 <input type="text" id="ownerSearch" placeholder="Search your PGs, mess, enquiries..."></div>
+      <div class="search"> <input type="text" id="ownerSearch" placeholder="Search your PGs, mess, enquiries..."></div>
       <div class="top-right">
-        <div class="bell" style="cursor:pointer" onclick="switchView('notifications')">🔔<i id="topNoteCount">0</i></div>
+        <div class="bell" style="cursor:pointer" onclick="switchView('notifications')"><i id="topNoteCount">0</i></div>
         <div class="user">
           <div class="avatar" id="ownerAv">O</div>
-          <div><strong id="ownerNameTop">Owner</strong><small id="ownerVerifyBadge">Verified Provider ✓</small></div>
+          <div><strong id="ownerNameTop">Owner</strong><small id="ownerVerifyBadge">Verified Provider </small></div>
         </div>
       </div>
     </header>
@@ -57,7 +57,7 @@
       <!-- hero -->
       <section class="hero">
         <div class="hero-text">
-          <h1 id="ownerWelcome">Welcome back! 👋</h1>
+          <h1 id="ownerWelcome">Welcome back! </h1>
           <p id="ownerHeroSub">Manage your PG, Mess &amp; Flat details, answer bachelor enquiries,<br>and grow your business with SettleIn.</p>
           <div class="hero-btns">
             <button type="button" class="btn btn-primary" onclick="openPropertyModal('pg')">＋ Add New PG / Flat</button>
@@ -66,29 +66,29 @@
         </div>
         <div class="hero-art">
           <span class="b b1"></span><span class="b b2"></span><span class="b b3"></span>
-          <div class="hero-building"><div class="sign">🏠 SettleIn</div></div>
+          <div class="hero-building"><div class="sign"> SettleIn</div></div>
         </div>
       </section>
 
       <!-- stat cards -->
       <section class="stats">
         <div class="stat blue">
-          <div class="stat-icon">🏠</div>
+          <div class="stat-icon"></div>
           <div><p>Total Properties / Mess</p><h2 id="stProps">0</h2></div>
           <svg viewBox="0 0 120 40" class="spark"><path d="M0 35 C20 30 30 33 50 25 S80 20 120 5" stroke="#3b82f6" /></svg>
         </div>
         <div class="stat purple">
-          <div class="stat-icon">👁️</div>
+          <div class="stat-icon"></div>
           <div><p>Total Views</p><h2 id="stViews">0</h2></div>
           <svg viewBox="0 0 120 40" class="spark"><path d="M0 35 C20 32 40 34 60 22 S90 18 120 8" stroke="#8b5cf6" /></svg>
         </div>
         <div class="stat pink">
-          <div class="stat-icon">❤️</div>
+          <div class="stat-icon"></div>
           <div><p>Saved by Bachelors</p><h2 id="stFavs">0</h2></div>
           <svg viewBox="0 0 120 40" class="spark"><path d="M0 34 C25 30 40 30 60 24 S95 16 120 6" stroke="#f43f5e" /></svg>
         </div>
         <div class="stat green">
-          <div class="stat-icon">✉️</div>
+          <div class="stat-icon"></div>
           <div><p>Total Enquiries</p><h2 id="stEnqs">0</h2></div>
           <svg viewBox="0 0 120 40" class="spark"><path d="M0 33 C20 36 40 28 60 24 S95 14 120 8" stroke="#22c55e" /></svg>
         </div>
@@ -97,13 +97,13 @@
       <!-- properties + performance -->
       <section class="row two">
         <div class="card">
-          <div class="card-head"><h3>🏢 My Properties &amp; Mess</h3><a href="#properties" onclick="switchView('properties');return false">View All →</a></div>
+          <div class="card-head"><h3> My Properties &amp; Mess</h3><a href="#properties" onclick="switchView('properties');return false">View All →</a></div>
           <div class="props" id="dashProps"></div>
         </div>
 
         <div class="card">
           <div class="card-head">
-            <h3>📊 Performance Overview</h3>
+            <h3> Performance Overview</h3>
             <div class="range"><span class="on">Live</span></div>
           </div>
           <div class="chart-wrap">
@@ -129,7 +129,7 @@
       <!-- enquiries / reviews / notifications -->
       <section class="row three">
         <div class="card">
-          <div class="card-head"><h3>👥 Recent Enquiries</h3><a href="#enquiries" onclick="switchView('enquiries');return false">View All →</a></div>
+          <div class="card-head"><h3> Recent Enquiries</h3><a href="#enquiries" onclick="switchView('enquiries');return false">View All →</a></div>
           <ul class="enq" id="dashEnqs"></ul>
         </div>
 
@@ -138,7 +138,7 @@
           <div class="reviews">
             <div class="score">
               <h2 id="dashAvgRating">4.5/5</h2>
-              <div class="stars" id="dashStars">★★★★☆</div>
+              <div class="stars" id="dashStars"></div>
               <small id="dashRevCount">Based on 0 reviews</small>
               <div class="bars" id="dashStarBars"></div>
             </div>
@@ -147,7 +147,7 @@
         </div>
 
         <div class="card">
-          <div class="card-head"><h3>🔔 Notifications</h3><a href="#notifications" onclick="switchView('notifications');return false">View All →</a></div>
+          <div class="card-head"><h3> Notifications</h3><a href="#notifications" onclick="switchView('notifications');return false">View All →</a></div>
           <ul class="notes" id="dashNotes"></ul>
         </div>
       </section>
@@ -155,13 +155,13 @@
       <!-- analytics + quick actions -->
       <section class="row bottom">
         <div class="card">
-          <div class="card-head"><h3>📊 Analytics per Property</h3><select id="propAnalyticsSelect"></select></div>
+          <div class="card-head"><h3> Analytics per Property</h3><select id="propAnalyticsSelect"></select></div>
           <div class="an-wrap">
             <div class="mini-grid">
-              <div class="mini"><span>👁️</span><div><h4 id="anViews">0</h4><small>Total Views</small></div></div>
-              <div class="mini"><span>❤️</span><div><h4 id="anFavs">0</h4><small>Favorites</small></div></div>
-              <div class="mini"><span>💬</span><div><h4 id="anRevs">0</h4><small>Reviews</small></div></div>
-              <div class="mini"><span>✉️</span><div><h4 id="anEnqs">0</h4><small>Enquiries</small></div></div>
+              <div class="mini"><span></span><div><h4 id="anViews">0</h4><small>Total Views</small></div></div>
+              <div class="mini"><span></span><div><h4 id="anFavs">0</h4><small>Favorites</small></div></div>
+              <div class="mini"><span></span><div><h4 id="anRevs">0</h4><small>Reviews</small></div></div>
+              <div class="mini"><span></span><div><h4 id="anEnqs">0</h4><small>Enquiries</small></div></div>
             </div>
             <div class="line-box">
               <div class="legend top"><span><i style="background:#2563eb"></i>Views</span><span><i style="background:#8b5cf6"></i>Favorites</span></div>
@@ -176,14 +176,14 @@
         </div>
 
         <div class="card qa">
-          <div class="card-head"><h3>⚡ Quick Actions</h3></div>
+          <div class="card-head"><h3> Quick Actions</h3></div>
           <div class="qa-grid">
-            <a href="#" class="qa-btn q-blue" onclick="openPropertyModal('pg');return false"><span>🏠</span>Add New PG</a>
-            <a href="#" class="qa-btn q-purple" onclick="openPropertyModal('mess');return false"><span>🍱</span>Add Mess</a>
-            <a href="#" class="qa-btn q-yellow" onclick="switchView('enquiries');return false"><span>✉️</span>View Enquiries</a>
-            <a href="#" class="qa-btn q-blue" onclick="switchView('profile');return false"><span>👤</span>Update Profile</a>
-            <a href="#" class="qa-btn q-purple" onclick="switchView('documents');return false"><span>📁</span>View Documents</a>
-            <a href="home.html" class="qa-btn q-blue"><span>🗺️</span>Open Explorer</a>
+            <a href="#" class="qa-btn q-blue" onclick="openPropertyModal('pg');return false"><span></span>Add New PG</a>
+            <a href="#" class="qa-btn q-purple" onclick="openPropertyModal('mess');return false"><span></span>Add Mess</a>
+            <a href="#" class="qa-btn q-yellow" onclick="switchView('enquiries');return false"><span></span>View Enquiries</a>
+            <a href="#" class="qa-btn q-blue" onclick="switchView('profile');return false"><span></span>Update Profile</a>
+            <a href="#" class="qa-btn q-purple" onclick="switchView('documents');return false"><span></span>View Documents</a>
+            <a href="home.html" class="qa-btn q-blue"><span></span>Open Explorer</a>
           </div>
         </div>
       </section>
@@ -193,7 +193,7 @@
     <div id="view-properties" class="section-view">
       <div class="card">
         <div class="card-head">
-          <h3>🏢 All My Properties, Mess &amp; Services</h3>
+          <h3> All My Properties, Mess &amp; Services</h3>
           <button type="button" class="btn btn-primary" onclick="openPropertyModal()">＋ Add New Listing</button>
         </div>
         <div class="props" id="allPropsGrid"></div>
@@ -203,7 +203,7 @@
     <!-- ======== VIEW: ENQUIRIES ======== -->
     <div id="view-enquiries" class="section-view">
       <div class="card">
-        <div class="card-head"><h3>✉️ Bachelor Enquiries &amp; Replies</h3></div>
+        <div class="card-head"><h3> Bachelor Enquiries &amp; Replies</h3></div>
         <div style="overflow:auto">
           <table class="o-table">
             <thead>
@@ -227,7 +227,7 @@
     <div id="view-notifications" class="section-view">
       <div class="card">
         <div class="card-head">
-          <h3>🔔 Notifications</h3>
+          <h3> Notifications</h3>
           <button type="button" class="btn btn-outline" id="markReadBtn">Mark All as Read</button>
         </div>
         <ul class="notes" id="allNotesList"></ul>
@@ -237,7 +237,7 @@
     <!-- ======== VIEW: DOCUMENTS ======== -->
     <div id="view-documents" class="section-view">
       <div class="card">
-        <div class="card-head"><h3>📄 Verified Registration &amp; Property Documents</h3></div>
+        <div class="card-head"><h3> Verified Registration &amp; Property Documents</h3></div>
         <div id="docsList"></div>
         <form id="extraDocForm" class="o-form" style="margin-top:16px;max-width:480px">
           <h4 style="font-size:14px">Upload Additional Document</h4>
@@ -251,7 +251,7 @@
     <!-- ======== VIEW: PROFILE ======== -->
     <div id="view-profile" class="section-view">
       <div class="card">
-        <div class="card-head"><h3>⚙️ Owner Profile &amp; Business Settings</h3></div>
+        <div class="card-head"><h3> Owner Profile &amp; Business Settings</h3></div>
         <form id="ownerProfileForm" class="o-form" style="max-width:520px">
           <label>Full Name<input id="profName" required></label>
           <label>Email (verified)<input id="profEmail" disabled></label>
@@ -271,7 +271,7 @@
   <div class="o-modal-box">
     <div class="o-modal-head">
       <h3 id="propModalTitle">Add New Property / Mess</h3>
-      <button type="button" class="o-close" onclick="closeOwnerModal('propModal')">✕</button>
+      <button type="button" class="o-close" onclick="closeOwnerModal('propModal')"></button>
     </div>
     <form id="propForm" class="o-form">
       <input type="hidden" id="pmId">
@@ -313,7 +313,7 @@
 
       <div>
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
-          <span style="font-size:12px;font-weight:600;color:#334155">📍 Pin Exact Location on OpenStreetMap (click map)</span>
+          <span style="font-size:12px;font-weight:600;color:#334155"> Pin Exact Location on OpenStreetMap (click map)</span>
           <small id="pmCoordsText">18.5204, 73.8567</small>
         </div>
         <div id="ownerPickerMap"></div>
@@ -331,7 +331,7 @@
   <div class="o-modal-box" style="max-width:480px">
     <div class="o-modal-head">
       <h3>Enquiry Details &amp; Reply</h3>
-      <button type="button" class="o-close" onclick="closeOwnerModal('enqReplyModal')">✕</button>
+      <button type="button" class="o-close" onclick="closeOwnerModal('enqReplyModal')"></button>
     </div>
     <div id="erStudentBox" style="background:#f8fbff;padding:12px;border-radius:12px;font-size:13px;margin-bottom:12px"></div>
     <form id="erForm" class="o-form">
@@ -344,14 +344,14 @@
 
 <!-- ============ FOOTER ============ -->
 <footer class="footer">
-  <div class="f-logo"><span class="logo-icon big">🏠</span><div><span class="logo-text">SettleIn</span><small>Find Your Place. Start Your Journey.</small></div></div>
+  <div class="f-logo"><span class="logo-icon big"></span><div><span class="logo-text">SettleIn</span><small>Find Your Place. Start Your Journey.</small></div></div>
   <div class="f-contact">
     <strong>Need help? Contact us</strong>
-    <p>📞 +91 98765 43210 &nbsp;&nbsp;&nbsp; ✉️ support@settlein.com</p>
+    <p> +91 98765 43210 &nbsp;&nbsp;&nbsp;  support@settlein.com</p>
   </div>
   <div class="f-social">
     <strong>Follow us:</strong>
-    <div class="icons"><span>📷</span><span>in</span><span>▶</span><span>𝕏</span></div>
+    <div class="icons"><span></span><span>in</span><span>▶</span><span>𝕏</span></div>
   </div>
 </footer>
 

@@ -32,11 +32,11 @@ async function initOsmPlacesMap() {
             fillOpacity: 1,
           }).addTo(placesMap).bindPopup("<b>You are here</b>").openPopup();
           placesMap.setView(me, 14);
-          locBtn.textContent = "📍 My Location";
+          locBtn.textContent = " My Location";
         },
         () => {
           alert("Could not get your GPS location. Please allow location access.");
-          locBtn.textContent = "📍 My Location";
+          locBtn.textContent = " My Location";
         }
       );
     };

@@ -98,7 +98,7 @@ bFile.addEventListener("change", () => {
   const f = bFile.files[0];
   if (f && validFile(f)) {
     bUpload.classList.add("done");
-    $("#bUploadTitle").textContent = `✓ ${f.name} (${Math.round(f.size / 1024)} KB)`;
+    $("#bUploadTitle").textContent = ` ${f.name} (${Math.round(f.size / 1024)} KB)`;
   } else {
     bFile.value = "";
     bUpload.classList.remove("done");
@@ -121,7 +121,7 @@ $$(".doc").forEach(box => {
     const f = input.files[0];
     if (f && validFile(f)) {
       box.classList.add("done");
-      $(".d-file", box).textContent = `✓ ${f.name}`;
+      $(".d-file", box).textContent = ` ${f.name}`;
     } else {
       input.value = "";
       box.classList.remove("done");
@@ -227,7 +227,7 @@ function setupOtp(key, emailId, otpId, btnId, hintId, purpose) {
       if (res.ok && data.verified) {
         otpState[key].verified = true;
         hint.className = "hint ok";
-        hint.textContent = "✓ OTP verified by server";
+        hint.textContent = " OTP verified by server";
       } else {
         otpState[key].verified = false;
         hint.className = "hint bad";

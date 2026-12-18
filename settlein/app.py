@@ -17,6 +17,12 @@ from werkzeug.security import check_password_hash, generate_password_hash
 from werkzeug.utils import secure_filename
 
 from data import AREA_COORDS, BUS_ROUTES, LISTINGS, METRO_LINES, find_best_routes
+from config import get_config
+from db import backup_database, get_connection, init_schema, migrate_existing_data
+from routes_admin import admin_bp
+from routes_docs import docs_bp
+from routes_map import map_bp
+from security import verified_owner_required
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DB_PATH = os.path.join(BASE_DIR, "settlein.db")
@@ -24,8 +30,15 @@ UPLOAD_DIR = os.path.join(BASE_DIR, "uploads")
 os.makedirs(UPLOAD_DIR, exist_ok=True)
 
 app = Flask(__name__, static_folder="static", static_url_path="")
-app.secret_key = os.environ.get("SETTLEIN_SECRET", "settlein-dev-secret-2026-key")
+app.config.from_object(get_config())
+os.makedirs(app.config["PRIVATE_UPLOAD_DIR"], exist_ok=True)
+os.makedirs(app.config["PUBLIC_MEDIA_DIR"], exist_ok=True)
+app.secret_key = app.config["SECRET_KEY"]
 app.config["MAX_CONTENT_LENGTH"] = 16 * 1024 * 1024  # 16 MB total request cap
+
+app.register_blueprint(docs_bp)
+app.register_blueprint(admin_bp)
+app.register_blueprint(map_bp)
 
 ALLOWED_EXTS = {".jpg", ".jpeg", ".png", ".pdf"}
 MAX_FILE_BYTES = 5 * 1024 * 1024
@@ -38,9 +51,13 @@ def now_iso():
 
 def db():
     if "db" not in g:
-        g.db = sqlite3.connect(DB_PATH)
-        g.db.row_factory = sqlite3.Row
+        g.db = get_connection(app.config["DB_PATH"])
     return g.db
+
+
+@app.before_request
+def _attach_db():
+    db()
 
 
 @app.teardown_appcontext
@@ -1225,6 +1242,7 @@ def owner_dashboard():
 
 
 @app.post("/api/owner/properties")
+@verified_owner_required
 def owner_add_property():
     u, err = require_auth(role="owner")
     if err:
@@ -1272,6 +1290,7 @@ def owner_add_property():
 
 
 @app.put("/api/owner/properties/<int:prop_id>")
+@verified_owner_required
 def owner_update_property(prop_id):
     u, err = require_auth(role="owner")
     if err:
@@ -1307,6 +1326,7 @@ def owner_update_property(prop_id):
 
 
 @app.delete("/api/owner/properties/<int:prop_id>")
+@verified_owner_required
 def owner_delete_property(prop_id):
     u, err = require_auth(role="owner")
     if err:
@@ -1414,7 +1434,46 @@ def owner_update_profile():
     conn.commit()
     return jsonify(ok=True)
 
+@app.get("/media/listings/<path:filename>")
+def serve_public_listing_media(filename):
+    return send_from_directory(app.config["PUBLIC_MEDIA_DIR"], filename)
+
+
+@app.cli.command("create-admin")
+def create_admin_cmd():
+    """Bootstrap an administrator account from env or interactive prompt."""
+    import getpass
+    email = (os.environ.get("SETTLEIN_ADMIN_EMAIL") or input("Admin email: ")).strip().lower()
+    password = os.environ.get("SETTLEIN_ADMIN_PASSWORD") or getpass.getpass("Admin password: ")
+    name = (os.environ.get("SETTLEIN_ADMIN_NAME") or "SettleIn Admin").strip()
+    if not email or len(password) < 8:
+        print("Error: valid email and password (>= 8 chars) required.")
+        return
+    conn = get_connection(app.config["DB_PATH"])
+    init_schema(conn)
+    existing = conn.execute("SELECT id FROM users WHERE email=?", (email,)).fetchone()
+    if existing:
+        conn.execute(
+            "UPDATE users SET role='admin', password=?, verification_status='verified', otp_verified=1 WHERE id=?",
+            (generate_password_hash(password), existing["id"]),
+        )
+        print(f"Updated existing user '{email}' to admin.")
+    else:
+        conn.execute(
+            """INSERT INTO users(name, email, password, role, verification_status, otp_verified, created_at)
+               VALUES (?, ?, ?, 'admin', 'verified', 1, ?)""",
+            (name, email, generate_password_hash(password), now_iso()),
+        )
+        print(f"Created admin user '{email}'.")
+    conn.commit()
+    conn.close()
+
+
 init_db()
+with get_connection(app.config["DB_PATH"]) as _conn:
+    backup_database(app.config["DB_PATH"])
+    init_schema(_conn)
+    migrate_existing_data(_conn)
 
 if __name__ == "__main__":
     app.run(debug=True, port=5000)

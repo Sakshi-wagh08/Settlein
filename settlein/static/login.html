@@ -39,14 +39,14 @@
     <!-- ROLE SELECT -->
     <div class="roles">
       <button type="button" class="role active" data-role="bachelor">
-        <span class="role-icon">🎓</span>
+        <span class="role-icon"></span>
         <span><strong>Bachelor</strong><small>Search PGs, Mess, Metro &amp; Bus routes</small></span>
-        <span class="tick">✓</span>
+        <span class="tick"></span>
       </button>
       <button type="button" class="role" data-role="owner">
-        <span class="role-icon">🏢</span>
+        <span class="role-icon"></span>
         <span><strong>Owner</strong><small>List your PG / Mess / Flat &amp; manage enquiries</small></span>
-        <span class="tick">✓</span>
+        <span class="tick"></span>
       </button>
     </div>
 
@@ -62,14 +62,14 @@
       <!-- Bachelor Register -->
       <form id="bachelorRegister" class="form" novalidate>
         <div class="panel-head">
-          <span class="ph-icon">🧑‍🎓</span>
+          <span class="ph-icon">‍</span>
           <div><h3>Bachelor Registration</h3><p>Verify your ID &amp; OTP to start exploring Pune</p></div>
         </div>
 
-        <div class="field"><span class="ico">👤</span><input type="text" id="bName" placeholder="Full Name" required></div>
+        <div class="field"><span class="ico"></span><input type="text" id="bName" placeholder="Full Name" required></div>
         <div class="row-2">
-          <div class="field"><span class="ico">🎂</span><input type="number" id="bAge" placeholder="Age" min="16" max="60" required></div>
-          <div class="field"><span class="ico">⚧</span>
+          <div class="field"><span class="ico"></span><input type="number" id="bAge" placeholder="Age" min="16" max="60" required></div>
+          <div class="field"><span class="ico"></span>
             <select id="bGender" required>
               <option value="" disabled selected>Gender</option>
               <option>Male</option><option>Female</option><option>Other</option>
@@ -77,27 +77,27 @@
           </div>
         </div>
         <div class="row-2">
-          <div class="field"><span class="ico">📱</span><input type="tel" id="bPhone" placeholder="Mobile Number (10 digits)" maxlength="15"></div>
-          <div class="field"><span class="ico">✉️</span><input type="email" id="bEmail" placeholder="Email ID" required></div>
+          <div class="field"><span class="ico"></span><input type="tel" id="bPhone" placeholder="Mobile Number (10 digits)" maxlength="15"></div>
+          <div class="field"><span class="ico"></span><input type="email" id="bEmail" placeholder="Email ID" required></div>
         </div>
-        <div class="field"><span class="ico">🔒</span><input type="password" id="bPass" placeholder="Password (min 8 characters)" minlength="8" required>
-          <button type="button" class="eye" data-target="bPass" aria-label="Show password">👁️</button></div>
+        <div class="field"><span class="ico"></span><input type="password" id="bPass" placeholder="Password (min 8 characters)" minlength="8" required>
+          <button type="button" class="eye" data-target="bPass" aria-label="Show password"></button></div>
         <div class="strength" id="bStrength"><i></i><i></i><i></i><i></i><span id="bStrengthText"></span></div>
 
-        <h4 class="sec"><span>🛡️</span> Verify Your Identity</h4>
+        <h4 class="sec"><span></span> Verify Your Identity</h4>
         <div class="id-choice">
-          <button type="button" class="idbtn active" data-id="College ID">🪪 College ID</button>
+          <button type="button" class="idbtn active" data-id="College ID"> College ID</button>
           <button type="button" class="idbtn" data-id="Aadhaar ID">🆔 Aadhaar ID</button>
         </div>
 
         <label class="upload" id="bUpload">
           <input type="file" id="bFile" accept=".jpg,.jpeg,.png,.pdf" hidden>
-          <div class="up-icon">📄</div>
+          <div class="up-icon"></div>
           <div class="up-title" id="bUploadTitle">Upload Document (Drag &amp; Drop or Click)</div>
           <div class="up-sub">(Real JPG, PNG, PDF verified on server – max 5 MB)</div>
         </label>
 
-        <h4 class="sec"><span>🔐</span> Verify with OTP</h4>
+        <h4 class="sec"><span></span> Verify with OTP</h4>
         <div class="otp-row">
           <input type="text" id="bOtp" inputmode="numeric" maxlength="6" placeholder="Enter 6-digit OTP">
           <button type="button" class="btn small" id="bSendOtp">Send OTP</button>
@@ -110,13 +110,13 @@
       <!-- Bachelor Login -->
       <form id="bachelorLogin" class="form hidden" novalidate>
         <div class="panel-head">
-          <span class="ph-icon">🔑</span>
+          <span class="ph-icon"></span>
           <div><h3>Bachelor Login</h3><p>Welcome back! Login with password or OTP</p></div>
         </div>
-        <div class="field"><span class="ico">✉️</span><input type="email" id="blEmail" placeholder="Email ID" required></div>
+        <div class="field"><span class="ico"></span><input type="email" id="blEmail" placeholder="Email ID" required></div>
 
-        <div id="blPassWrap" class="field"><span class="ico">🔒</span><input type="password" id="blPass" placeholder="Password" required>
-          <button type="button" class="eye" data-target="blPass" aria-label="Show password">👁️</button></div>
+        <div id="blPassWrap" class="field"><span class="ico"></span><input type="password" id="blPass" placeholder="Password" required>
+          <button type="button" class="eye" data-target="blPass" aria-label="Show password"></button></div>
 
         <div id="blOtpWrap" class="hidden">
           <div class="otp-row">
@@ -139,28 +139,28 @@
       <!-- Owner Register -->
       <form id="ownerRegister" class="form" novalidate>
         <div class="panel-head">
-          <span class="ph-icon">🏢</span>
+          <span class="ph-icon"></span>
           <div><h3>Owner Registration</h3><p>Register &amp; verify your PG, Mess, Flat or Hotel</p></div>
         </div>
 
         <div class="row-2">
-          <div class="field"><span class="ico">👤</span><input type="text" id="oName" placeholder="Owner Full Name" required></div>
-          <div class="field"><span class="ico">📱</span><input type="tel" id="oPhone" placeholder="Contact Number" required></div>
+          <div class="field"><span class="ico"></span><input type="text" id="oName" placeholder="Owner Full Name" required></div>
+          <div class="field"><span class="ico"></span><input type="tel" id="oPhone" placeholder="Contact Number" required></div>
         </div>
-        <div class="field"><span class="ico">✉️</span><input type="email" id="oEmail" placeholder="Email ID" required></div>
-        <div class="field"><span class="ico">🔒</span><input type="password" id="oPass" placeholder="Password (min 8 characters)" minlength="8" required>
-          <button type="button" class="eye" data-target="oPass" aria-label="Show password">👁️</button></div>
+        <div class="field"><span class="ico"></span><input type="email" id="oEmail" placeholder="Email ID" required></div>
+        <div class="field"><span class="ico"></span><input type="password" id="oPass" placeholder="Password (min 8 characters)" minlength="8" required>
+          <button type="button" class="eye" data-target="oPass" aria-label="Show password"></button></div>
         <div class="strength" id="oStrength"><i></i><i></i><i></i><i></i><span id="oStrengthText"></span></div>
 
-        <h4 class="sec"><span>🏠</span> Property / Mess Details</h4>
+        <h4 class="sec"><span></span> Property / Mess Details</h4>
         <div class="row-2">
-          <div class="field"><span class="ico">🏷️</span>
+          <div class="field"><span class="ico"></span>
             <select id="oType" required>
               <option value="" disabled selected>Property Type</option>
               <option>PG</option><option>Mess</option><option>Flat</option><option>Hotel</option>
             </select>
           </div>
-          <div class="field"><span class="ico">📍</span>
+          <div class="field"><span class="ico"></span>
             <select id="oArea" required>
               <option value="" disabled selected>Pune Area</option>
               <option>Kothrud</option><option>Katraj</option><option>Shivajinagar</option>
@@ -171,15 +171,15 @@
             </select>
           </div>
         </div>
-        <div class="field"><span class="ico">🏨</span><input type="text" id="oProp" placeholder="Property / PG / Mess Name" required></div>
+        <div class="field"><span class="ico"></span><input type="text" id="oProp" placeholder="Property / PG / Mess Name" required></div>
         <div class="row-2">
           <div class="field"><span class="ico">₹</span><input type="number" id="oPrice" placeholder="Monthly Rent / Mess Fee (Rs)" min="0"></div>
-          <div class="field"><span class="ico">🛏️</span><input type="text" id="oSharing" placeholder="e.g. Boys/Girls 2-sharing, Veg/Non-veg"></div>
+          <div class="field"><span class="ico"></span><input type="text" id="oSharing" placeholder="e.g. Boys/Girls 2-sharing, Veg/Non-veg"></div>
         </div>
-        <div class="field"><span class="ico">🗺️</span><input type="text" id="oAddr" placeholder="Full Street Address &amp; Landmark" required></div>
-        <div class="field"><span class="ico">✨</span><input type="text" id="oAmenities" placeholder="Amenities (e.g. WiFi, AC, Laundry, CCTV, Drinking Water)"></div>
+        <div class="field"><span class="ico"></span><input type="text" id="oAddr" placeholder="Full Street Address &amp; Landmark" required></div>
+        <div class="field"><span class="ico"></span><input type="text" id="oAmenities" placeholder="Amenities (e.g. WiFi, AC, Laundry, CCTV, Drinking Water)"></div>
 
-        <h4 class="sec"><span>🛠️</span> Services Provided</h4>
+        <h4 class="sec"><span></span> Services Provided</h4>
         <div class="checks" id="oServices">
           <label><input type="checkbox" value="PG"> PG</label>
           <label><input type="checkbox" value="Mess"> Mess</label>
@@ -187,32 +187,32 @@
           <label><input type="checkbox" value="Hotel"> Hotel</label>
         </div>
 
-        <h4 class="sec"><span>📑</span> Upload Required Documents (Verified Automatically)</h4>
+        <h4 class="sec"><span></span> Upload Required Documents (Verified Automatically)</h4>
         <div class="docs">
           <label class="doc" data-doc="idproof">
             <input type="file" accept=".jpg,.jpeg,.png,.pdf" hidden>
-            <span class="d-ico">🪪</span><span class="d-name">Property Identity Proof</span><span class="d-file"></span>
+            <span class="d-ico"></span><span class="d-name">Property Identity Proof</span><span class="d-file"></span>
           </label>
           <label class="doc" data-doc="pgreg">
             <input type="file" accept=".jpg,.jpeg,.png,.pdf" hidden>
-            <span class="d-ico">📋</span><span class="d-name">PG Registration Docs</span><span class="d-file"></span>
+            <span class="d-ico"></span><span class="d-name">PG Registration Docs</span><span class="d-file"></span>
           </label>
           <label class="doc" data-doc="flat">
             <input type="file" accept=".jpg,.jpeg,.png,.pdf" hidden>
-            <span class="d-ico">🏠</span><span class="d-name">Flat Ownership Proof</span><span class="d-file"></span>
+            <span class="d-ico"></span><span class="d-name">Flat Ownership Proof</span><span class="d-file"></span>
           </label>
         </div>
 
-        <h4 class="sec" id="messHead"><span>🍱</span> If Mess Owner</h4>
+        <h4 class="sec" id="messHead"><span></span> If Mess Owner</h4>
         <div id="messBox">
           <input type="text" id="messDetail" class="plain" placeholder="Mess details (timings, veg/non-veg thali, tiffin price)">
           <label class="doc wide" data-doc="mess">
             <input type="file" accept=".jpg,.jpeg,.png,.pdf" hidden>
-            <span class="d-ico">📜</span><span class="d-name">Mess Details &amp; Proof (FSSAI / licence)</span><span class="d-file"></span>
+            <span class="d-ico"></span><span class="d-name">Mess Details &amp; Proof (FSSAI / licence)</span><span class="d-file"></span>
           </label>
         </div>
 
-        <h4 class="sec"><span>🔐</span> Verify with OTP</h4>
+        <h4 class="sec"><span></span> Verify with OTP</h4>
         <div class="otp-row">
           <input type="text" id="oOtp" inputmode="numeric" maxlength="6" placeholder="Enter 6-digit OTP">
           <button type="button" class="btn small" id="oSendOtp">Send OTP</button>
@@ -225,13 +225,13 @@
       <!-- Owner Login -->
       <form id="ownerLogin" class="form hidden" novalidate>
         <div class="panel-head">
-          <span class="ph-icon">🏢</span>
+          <span class="ph-icon"></span>
           <div><h3>Owner Login</h3><p>Login to manage your PG, Mess &amp; Enquiries</p></div>
         </div>
-        <div class="field"><span class="ico">✉️</span><input type="email" id="olEmail" placeholder="Owner Email ID" required></div>
+        <div class="field"><span class="ico"></span><input type="email" id="olEmail" placeholder="Owner Email ID" required></div>
 
-        <div id="olPassWrap" class="field"><span class="ico">🔒</span><input type="password" id="olPass" placeholder="Password" required>
-          <button type="button" class="eye" data-target="olPass" aria-label="Show password">👁️</button></div>
+        <div id="olPassWrap" class="field"><span class="ico"></span><input type="password" id="olPass" placeholder="Password" required>
+          <button type="button" class="eye" data-target="olPass" aria-label="Show password"></button></div>
 
         <div id="olOtpWrap" class="hidden">
           <div class="otp-row">
@@ -256,7 +256,7 @@
 <footer class="footer">
   <div class="f-brand"><strong>SettleIn</strong> <small>Find Your Place. Start Your Journey.</small></div>
   <nav><a href="#about" onclick="return false">About Us</a><a href="#help" onclick="return false">Help &amp; Support</a><a href="#terms" onclick="return false">Terms &amp; Conditions</a><a href="#privacy" onclick="return false">Privacy Policy</a></nav>
-  <div class="social"><span>📷</span><span>▶</span><span>✈️</span></div>
+  <div class="social"><span></span><span>▶</span><span></span></div>
 </footer>
 
 <script src="login.js"></script>

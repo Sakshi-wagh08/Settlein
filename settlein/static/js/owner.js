@@ -53,16 +53,16 @@ function renderPropCard(p, thumbIdx) {
     <article class="prop">
       <div class="thumb ${thumbCls}">
         <span class="tag ${stCls}">${stLabel}</span>
-        <span class="heart" title="View on OpenStreetMap" style="cursor:pointer" onclick='openMapModal(${JSON.stringify({ id: p.id, name: p.name, area: p.area, info: p.info, lat: p.lat, lng: p.lng, cat: p.cat, price: p.price, unit: p.unit }).replace(/'/g, "&#39;")})'>📍</span>
+        <span class="heart" title="View on OpenStreetMap" style="cursor:pointer" onclick='openMapModal(${JSON.stringify({ id: p.id, name: p.name, area: p.area, info: p.info, lat: p.lat, lng: p.lng, cat: p.cat, price: p.price, unit: p.unit }).replace(/'/g, "&#39;")})'></span>
       </div>
       <h4>${esc(p.name)}</h4>
-      <p class="loc">📍 ${esc(p.area)}, Pune • Rs ${Number(p.price || 0).toLocaleString()}/${esc(p.unit || "mo")}</p>
+      <p class="loc"> ${esc(p.area)}, Pune • Rs ${Number(p.price || 0).toLocaleString()}/${esc(p.unit || "mo")}</p>
       <p class="rate">⭐ ${Number(p.rating || 4.5).toFixed(1)} <small>(${p.rev_count || 0} reviews)</small></p>
-      <p class="meta">👁 ${p.views || 0} &nbsp; ♥ ${p.fav_count || 0} &nbsp; ✉️ ${p.enq_count || 0}</p>
+      <p class="meta"> ${p.views || 0} &nbsp;  ${p.fav_count || 0} &nbsp;  ${p.enq_count || 0}</p>
       <div class="prop-actions">
         <button type="button" class="btn-view" onclick="editProperty(${p.id})">Edit</button>
         <button type="button" class="btn-dots" title="Toggle Active / Full" onclick="togglePropStatus(${p.id}, '${p.status || "active"}')">⇄</button>
-        <button type="button" class="btn-dots" title="Delete" style="color:#dc2626" onclick="deleteProperty(${p.id})">🗑</button>
+        <button type="button" class="btn-dots" title="Delete" style="color:#dc2626" onclick="deleteProperty(${p.id})"></button>
       </div>
     </article>`;
 }
@@ -76,8 +76,8 @@ function renderAll(filterText = "") {
   $("#ownerAv").textContent = (owner.name || "O")[0].toUpperCase();
   $("#ownerNameTop").textContent = owner.name;
   $("#ownerVerifyBadge").textContent =
-    owner.verification_status === "verified" ? "Verified Provider ✓" : "Verification Pending";
-  $("#ownerWelcome").textContent = `Welcome back, ${owner.name.split(" ")[0]}! 👋`;
+    owner.verification_status === "verified" ? "Verified Provider " : "Verification Pending";
+  $("#ownerWelcome").textContent = `Welcome back, ${owner.name.split(" ")[0]}! `;
   if (owner.shop_name) {
     $("#ownerHeroSub").innerHTML = `Managing <b>${esc(owner.shop_name)}</b> (${esc(owner.address || "Pune")}).<br>Update your PG/Mess details and reply to student enquiries.`;
   }
@@ -149,7 +149,7 @@ function renderAll(filterText = "") {
   // Reviews
   $("#dashAvgRating").textContent = `${stats.avg_rating || 4.5}/5`;
   const roundedStars = Math.round(stats.avg_rating || 4.5);
-  $("#dashStars").textContent = "★".repeat(roundedStars) + "☆".repeat(5 - roundedStars);
+  $("#dashStars").textContent = "".repeat(roundedStars) + "".repeat(5 - roundedStars);
   $("#dashRevCount").textContent = `Based on ${stats.total_reviews} review(s)`;
 
   const totalRevs = Math.max(1, stats.total_reviews);
@@ -157,7 +157,7 @@ function renderAll(filterText = "") {
     .map(s => {
       const cnt = stats.star_dist?.[String(s)] || 0;
       const pct = Math.round((cnt / totalRevs) * 100);
-      return `<div><span>${s}★</span><i><b style="width:${pct}%"></b></i><em>${pct}%</em></div>`;
+      return `<div><span>${s}</span><i><b style="width:${pct}%"></b></i><em>${pct}%</em></div>`;
     })
     .join("");
 
@@ -169,7 +169,7 @@ function renderAll(filterText = "") {
             <span class="av a${i + 4}">${esc((r.user_name || "U")[0].toUpperCase())}</span>
             <div>
               <strong>${esc(r.user_name)}</strong>
-              <div class="stars sm">${"★".repeat(r.rating)}${"☆".repeat(5 - r.rating)}</div>
+              <div class="stars sm">${"".repeat(r.rating)}${"".repeat(5 - r.rating)}</div>
               <p>"${esc(r.comment)}"</p>
               <small>${esc(r.property_name)}</small>
             </div>
@@ -184,7 +184,7 @@ function renderAll(filterText = "") {
           r => `<div class="doc-row">
             <div>
               <strong>${esc(r.user_name)}</strong> on <b>${esc(r.property_name)}</b>
-              <div class="stars sm">${"★".repeat(r.rating)}${"☆".repeat(5 - r.rating)}</div>
+              <div class="stars sm">${"".repeat(r.rating)}${"".repeat(5 - r.rating)}</div>
               <p style="margin-top:4px">${esc(r.comment)}</p>
             </div>
             <small>${esc(r.created_at || "")}</small>
@@ -195,7 +195,7 @@ function renderAll(filterText = "") {
 
   // Notifications
   const noteHtml = n => `<li>
-    <span class="dot ${n.is_read ? "green" : "blue"}">${n.is_read ? "✓" : ""}</span>
+    <span class="dot ${n.is_read ? "green" : "blue"}">${n.is_read ? "" : ""}</span>
     <p>${esc(n.message)}</p>
     <em>${esc((n.created_at || "").slice(0, 10))}</em>
   </li>`;
@@ -226,7 +226,7 @@ function renderAll(filterText = "") {
         .map(
           d => `<div class="doc-row">
             <div>
-              <strong>${esc(d.doc_label)}</strong> <span class="badge-ok">✓ ${esc(d.status)}</span>
+              <strong>${esc(d.doc_label)}</strong> <span class="badge-ok"> ${esc(d.status)}</span>
               <p style="font-size:12px;color:#475569;margin-top:3px">${esc(d.original_filename)} • ${esc(d.verification_note || "")}</p>
             </div>
             <a class="btn btn-outline" style="padding:7px 14px;font-size:12px" target="_blank" href="/api/documents/${d.id}/file">View Document ↗</a>

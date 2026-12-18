@@ -33,7 +33,6 @@
   <div class="home">
     <div>
       <div class="hero">
-        <img class="hb" src="images/hero.png" alt="">
         <h2>New City?<br>New Chapter!</h2>
         <p>Find affordable PGs, hygienic mess, Metro &amp; Bus routes, and essential resources in Pune.</p>
         <div class="chips">
@@ -50,12 +49,12 @@
 
       <h2 class="t">Explore by Category</h2>
       <div class="tiles">
-        <a class="t1" href="pg.html"><img src="images/pg.png" alt="">PG &amp; Flats<small>Find your stay</small></a>
-        <a class="t2" href="mess.html"><img src="images/mess.png" alt="">Mess &amp; Food<small>Tasty &amp; hygienic</small></a>
-        <a class="t3" href="travel.html"><img src="images/travel.png" alt="">Travel<small>Metro &amp; Bus routes</small></a>
-        <a class="t4" href="essentials.html"><img src="images/essentials.png" alt="">Essentials<small>Daily needs</small></a>
-        <a class="t5" href="places.html"><img src="images/places.svg" alt="">Nearby Places<small>OpenMap explorer</small></a>
-        <a class="t6" href="services.html"><img src="images/services.svg" alt="">Services<small>Local help</small></a>
+        <a class="t1" href="pg.html"><span class="ico-badge" data-ico="building"></span>PG &amp; Flats<small>Find your stay</small></a>
+        <a class="t2" href="mess.html"><span class="ico-badge" data-ico="utensils"></span>Mess &amp; Food<small>Tasty &amp; hygienic</small></a>
+        <a class="t3" href="travel.html"><span class="ico-badge" data-ico="train"></span>Travel<small>Metro &amp; Bus routes</small></a>
+        <a class="t4" href="essentials.html"><span class="ico-badge" data-ico="shopping-bag"></span>Essentials<small>Daily needs</small></a>
+        <a class="t5" href="places.html"><span class="ico-badge" data-ico="map-pin"></span>Nearby Places<small>OpenMap explorer</small></a>
+        <a class="t6" href="services.html"><span class="ico-badge" data-ico="wrench"></span>Services<small>Local help</small></a>
       </div>
 
       <h2 class="t">Popular PGs &amp; Mess in Pune</h2>
@@ -66,17 +65,18 @@
       <div class="panel">
         <h3>Quick Access</h3>
         <div class="qa">
-          <a class="t1" href="pg.html"><img src="images/pg.png" alt="">Find PG</a>
-          <a class="t2" href="mess.html"><img src="images/mess.png" alt="">Find Mess</a>
-          <a class="t3" href="travel.html"><img src="images/travel.png" alt="">Metro/Bus</a>
-          <a class="t4" href="essentials.html"><img src="images/essentials.png" alt="">Essentials</a>
-          <a class="t5" href="places.html"><img src="images/places.svg" alt="">OpenMap</a>
-          <a class="t6" href="services.html"><img src="images/services.svg" alt="">Services</a>
+          <a class="t1" href="pg.html"><span class="ico-badge" data-ico="building"></span>Find PG</a>
+          <a class="t2" href="mess.html"><span class="ico-badge" data-ico="utensils"></span>Find Mess</a>
+          <a class="t3" href="travel.html"><span class="ico-badge" data-ico="train"></span>Metro/Bus</a>
+          <a class="t4" href="essentials.html"><span class="ico-badge" data-ico="shopping-bag"></span>Essentials</a>
+          <a class="t5" href="places.html"><span class="ico-badge" data-ico="map-pin"></span>OpenMap</a>
+          <a class="t6" href="services.html"><span class="ico-badge" data-ico="wrench"></span>Services</a>
+          <a class="t1" href="documents.html"><span class="ico-badge" data-ico="file-text"></span>My Docs</a>
         </div>
       </div>
 
       <div class="panel">
-        <h3>🚇 Smart Transit Tip</h3>
+        <h3> Smart Transit Tip</h3>
         <p style="font-size:12px;color:#475569;line-height:1.5;margin-bottom:10px">
           Use Pune Metro Aqua Line (Vanaz ↔ Ramwadi) &amp; Purple Line (PCMC ↔ Swargate) with Civil Court Interchange, or PMPML buses for Katraj &amp; Hinjewadi.
         </p>
@@ -94,5 +94,11 @@
 <script src="js/osm.js"></script>
 <script src="js/app.js"></script>
 <script src="js/chat.js"></script>
+<script src="js/icons.js"></script>
+<script>
+  document.querySelectorAll(".ico-badge[data-ico]").forEach(el => {
+    el.innerHTML = window.SettleInIcons.svg(el.dataset.ico, 24);
+  });
+</script>
 </body>
 </html>

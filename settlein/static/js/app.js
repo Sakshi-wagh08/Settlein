@@ -46,22 +46,22 @@ const itemCard = i => `
     <div class="ib">
       <div class="ib-head">
         <h3>${esc(i.name)}</h3>
-        ${i.owner_id ? `<span class="v-pill">✓ Verified Owner</span>` : `<span class="v-pill muted">Pune Guide</span>`}
+        ${i.owner_id ? `<span class="v-pill"> Verified Owner</span>` : `<span class="v-pill muted">Pune Guide</span>`}
       </div>
       <p>${esc(i.info)}</p>
-      <p class="loc-line">📍 ${esc(i.area)}, Pune ${i.address ? "• " + esc(i.address) : ""}</p>
-      ${i.timings ? `<p class="loc-line">🕒 ${esc(i.timings)}</p>` : ""}
+      <p class="loc-line"> ${esc(i.area)}, Pune ${i.address ? "• " + esc(i.address) : ""}</p>
+      ${i.timings ? `<p class="loc-line"> ${esc(i.timings)}</p>` : ""}
       <div class="ib-meta">
         <b>${priceTxt(i)}</b>
-        <span class="st">★ ${Number(i.rating || 4.2).toFixed(1)} (${i.review_count || 0})</span>
+        <span class="st"> ${Number(i.rating || 4.2).toFixed(1)} (${i.review_count || 0})</span>
       </div>
       <div class="ib-actions">
-        <button type="button" class="act-btn map-btn" onclick="viewOnMap(${i.id})">🗺️ View on OpenMap</button>
-        <button type="button" class="act-btn enq-btn" onclick="openEnquiryModal(${i.id})">✉️ Enquire</button>
+        <button type="button" class="act-btn map-btn" onclick="viewOnMap(${i.id})"> View on OpenMap</button>
+        <button type="button" class="act-btn enq-btn" onclick="openEnquiryModal(${i.id})"> Enquire</button>
         <button type="button" class="act-btn rev-btn" onclick="openReviewsModal(${i.id})">⭐ Reviews</button>
       </div>
     </div>
-    <button class="hrt ${i.is_saved ? "saved" : ""}" title="Save" onclick="toggleSave(${i.id}, this)">${i.is_saved ? "♥" : "♡"}</button>
+    <button class="hrt ${i.is_saved ? "saved" : ""}" title="Save" onclick="toggleSave(${i.id}, this)">${i.is_saved ? "" : ""}</button>
   </div>`;
 
 const popCard = i => `
@@ -70,7 +70,7 @@ const popCard = i => `
     <div>
       <h4>${esc(i.name)}</h4>
       <p>${esc(i.area)} • ${priceTxt(i)}</p>
-      <span class="st" style="margin:0">★ ${Number(i.rating || 4.2).toFixed(1)}</span>
+      <span class="st" style="margin:0"> ${Number(i.rating || 4.2).toFixed(1)}</span>
     </div>
   </div>`;
 
@@ -126,7 +126,7 @@ window.toggleSave = async function (id, btn) {
   }
   if (btn) {
     btn.classList.toggle("saved", res.saved);
-    btn.innerHTML = res.saved ? "♥" : "♡";
+    btn.innerHTML = res.saved ? "" : "";
   }
   showToast(res.saved ? "Saved to favorites!" : "Removed from favorites");
 };
@@ -141,7 +141,7 @@ function ensureModals() {
       <div class="si-modal-box">
         <div class="si-modal-head">
           <div><h3 id="enqPropName">Enquire</h3><small id="enqPropArea"></small></div>
-          <button type="button" class="si-close" onclick="closeModal('siEnqModal')">✕</button>
+          <button type="button" class="si-close" onclick="closeModal('siEnqModal')"></button>
         </div>
         <form id="siEnqForm" class="si-form">
           <input type="hidden" id="enqListingId">
@@ -157,7 +157,7 @@ function ensureModals() {
       <div class="si-modal-box">
         <div class="si-modal-head">
           <div><h3 id="revPropName">Details &amp; Reviews</h3><small id="revPropInfo"></small></div>
-          <button type="button" class="si-close" onclick="closeModal('siRevModal')">✕</button>
+          <button type="button" class="si-close" onclick="closeModal('siRevModal')"></button>
         </div>
         <div id="revMetaBox" class="si-meta-box"></div>
         <div id="revList" class="si-rev-list"></div>
@@ -165,7 +165,7 @@ function ensureModals() {
           <input type="hidden" id="revListingId">
           <div style="display:flex;gap:8px;align-items:center">
             <label style="flex:1;margin:0">Rating
-              <select id="revStars"><option value="5">★★★★★ (5)</option><option value="4">★★★★☆ (4)</option><option value="3">★★★☆☆ (3)</option><option value="2">★★☆☆☆ (2)</option><option value="1">★☆☆☆☆ (1)</option></select>
+              <select id="revStars"><option value="5"> (5)</option><option value="4"> (4)</option><option value="3"> (3)</option><option value="2"> (2)</option><option value="1"> (1)</option></select>
             </label>
           </div>
           <label>Write a Review<textarea id="revComment" rows="2" placeholder="Share your experience..." required></textarea></label>
@@ -178,7 +178,7 @@ function ensureModals() {
       <div class="si-modal-box">
         <div class="si-modal-head">
           <div><h3>My Enquiries &amp; Replies</h3><small>Track responses from PG &amp; Mess owners</small></div>
-          <button type="button" class="si-close" onclick="closeModal('siMyEnqModal')">✕</button>
+          <button type="button" class="si-close" onclick="closeModal('siMyEnqModal')"></button>
         </div>
         <div id="myEnqList" class="si-rev-list" style="max-height:380px"></div>
       </div>
@@ -254,14 +254,14 @@ window.openReviewsModal = async function (id) {
 
   $("#revListingId").value = id;
   $("#revPropName").textContent = data.name;
-  $("#revPropInfo").textContent = `${data.area}, Pune • ${priceTxt(data)} • ★ ${Number(data.rating || 4.2).toFixed(1)}`;
+  $("#revPropInfo").textContent = `${data.area}, Pune • ${priceTxt(data)} •  ${Number(data.rating || 4.2).toFixed(1)}`;
   $("#revMetaBox").innerHTML = `
     <p><b>Details:</b> ${esc(data.info)}</p>
     ${data.address ? `<p><b>Address:</b> ${esc(data.address)}</p>` : ""}
     ${data.contact_phone ? `<p><b>Contact:</b> ${esc(data.contact_phone)}</p>` : ""}
     <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap">
-      <button type="button" class="act-btn map-btn" onclick="openMapModal({id:${data.id},name:'${esc(data.name)}',area:'${esc(data.area)}',info:'${esc(data.info)}',lat:${data.lat},lng:${data.lng},cat:'${data.cat}',price:${data.price || 0},unit:'${esc(data.unit)}'})">🗺️ OpenStreetMap</button>
-      <button type="button" class="act-btn enq-btn" onclick="closeModal('siRevModal');openEnquiryModal(${data.id})">✉️ Send Enquiry</button>
+      <button type="button" class="act-btn map-btn" onclick="openMapModal({id:${data.id},name:'${esc(data.name)}',area:'${esc(data.area)}',info:'${esc(data.info)}',lat:${data.lat},lng:${data.lng},cat:'${data.cat}',price:${data.price || 0},unit:'${esc(data.unit)}'})"> OpenStreetMap</button>
+      <button type="button" class="act-btn enq-btn" onclick="closeModal('siRevModal');openEnquiryModal(${data.id})"> Send Enquiry</button>
     </div>
   `;
   const revs = data.reviews || [];
@@ -269,7 +269,7 @@ window.openReviewsModal = async function (id) {
     ? revs
         .map(
           r => `<div class="si-rev-item">
-            <div style="display:flex;justify-content:space-between"><b>${esc(r.user_name)}</b><span class="st">${"★".repeat(r.rating)}${"☆".repeat(5 - r.rating)}</span></div>
+            <div style="display:flex;justify-content:space-between"><b>${esc(r.user_name)}</b><span class="st">${"".repeat(r.rating)}${"".repeat(5 - r.rating)}</span></div>
             <p>${esc(r.comment)}</p>
             <small>${esc(r.created_at || "")}</small>
           </div>`
@@ -369,7 +369,7 @@ async function initTravelPlanner() {
           <div class="rc-top">
             <span class="rc-mode">${esc(r.mode)}</span>
             ${r.badge ? `<span class="rc-badge">${esc(r.badge)}</span>` : ""}
-            <span class="rc-meta">⏱ ${r.duration_min} mins • 💳 ${esc(r.fare)}</span>
+            <span class="rc-meta">⏱ ${r.duration_min} mins •  ${esc(r.fare)}</span>
           </div>
           <h4>${esc(r.title)}</h4>
           <ol>${r.steps.map(s => `<li>${esc(s)}</li>`).join("")}</ol>
@@ -419,7 +419,7 @@ $$(".chips span").forEach(c => {
   }
 
   if ($("#hi")) {
-    const badge = currentUser.verification_status === "verified" ? " ✓" : "";
+    const badge = currentUser.verification_status === "verified" ? " " : "";
     $("#hi").innerHTML = `Hi, ${esc(currentUser.name.split(" ")[0])}<small style="display:block;font-size:10px;color:#16a34a">${currentUser.role === "owner" ? "Owner" : "Verified Bachelor"}${badge}</small>`;
   }
   if ($("#av")) $("#av").textContent = (currentUser.name || "U")[0].toUpperCase();
